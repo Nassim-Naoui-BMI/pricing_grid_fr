@@ -17,7 +17,19 @@ MOCK_MODE=1 poetry run python app.py
 
 - données clients / produits / conditions SAP fictives (`src/pricing_grid_fr/mock_data.py`) ;
 - Redis simulé en mémoire (`fakeredis`, dépendance de dev) ;
-- fichiers générés dans `./_mock_drive/` (ignoré par git).
+- fichiers générés dans `./_mock_drive/` (ignoré par git) ;
+- `MOCK_LOAD_DELAY=1` (en plus de `MOCK_MODE=1`) ralentit le chargement d'une seconde par étape, pour voir le loader.
+
+## Chargement des données
+
+Au démarrage, le serveur répond tout de suite et charge les données en arrière-plan
+(cache Redis, sinon fichiers sources). L'interface affiche un loader avec l'étape en cours ;
+en cas d'échec, le message indique le fichier ou le service en cause et propose de réessayer.
+Pendant le chargement, les routes de données répondent `503`.
+
+- `GET /api/cache/status` : état du chargement (`idle`, `loading`, `ready`, `error`).
+- `POST /api/cache/load` avec `{"force": true}` : relit les fichiers sources (bouton « Charger le cache »).
+- `GET /api/clear-cache` : vide le cache Redis (bouton « Vider le cache »).
 
 ## Tests
 

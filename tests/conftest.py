@@ -51,3 +51,14 @@ def tmp_drive(tmp_path, monkeypatch):
         distributor.FileDistributor.__init__, "__defaults__", (stockage,)
     )
     return {"staging": staging, "stockage": stockage}
+
+
+@pytest.fixture
+def flask_app():
+    """Application Flask avec les données (mock) chargées."""
+    import app as flask_app
+
+    flask_app.redis_cache.ensure_loading()
+    assert flask_app.redis_cache.wait_until_ready(60), flask_app.redis_cache.status()
+    flask_app.app.config["TESTING"] = True
+    return flask_app

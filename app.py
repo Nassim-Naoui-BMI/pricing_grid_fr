@@ -1,79 +1,50 @@
-from flask import Flask, render_template, Response, jsonify, request
-import pickle
+import os
 import threading
+from functools import wraps
+
+from flask import Flask, render_template, Response, jsonify, request
 from src.pricing_grid_fr import config
 from src.pricing_grid_fr.analytics import DIMENSIONS, get_analytics
+from src.pricing_grid_fr.cache import RedisCache
 from src.pricing_grid_fr.data_loader import DataLoader
 from src.pricing_grid_fr.notifier import ProgressNotifier
 from src.pricing_grid_fr.orchestrator import GridOrchestrator
-from src.pricing_grid_fr.redis_client import get_redis
 
 app = Flask(__name__)
 
+# --------------------- DONNÉES (CACHE REDIS) -----------------
 
-# On laisse Redis renvoyer des bytes bruts pour que pickle.loads fonctionne.
-r = get_redis(decode_responses=False)
-
-# --------------------- DATA LOADER REDIS ---------------------
-
-# Clé Redis -> méthode du DataLoader
-CACHE_SOURCES = {
-    "clients": "_load_clients",
-    "produits": "_load_produits",
-    "zpr0": "_load_zpr0",
-    "zd01": "_load_zd01",
-    "zd03_art": "_load_zd03_art",
-    "zd03_ph6": "_load_zd03_ph6",
-    "zd03_derog": "_load_zd03_derog",
-    "zeco": "_load_zeco",
-}
-CACHE_KEYS = list(CACHE_SOURCES) + ["dic_produits"]
-
-
-def make_loader() -> DataLoader:
-    if config.MOCK_MODE:
-        from src.pricing_grid_fr.mock_data import MockDataLoader
-
-        print("🧪 MOCK_MODE actif : données synthétiques.")
-        return MockDataLoader()
-    return DataLoader()
-
-
-class RedisCache:
-    def __init__(self):
-        self.load_all()
-
-    def clear_cache(self):
-        """Supprime uniquement les clés de données chargées en cache."""
-        r.delete(*CACHE_KEYS)
-        print("🧹 Cache des données tarifaires vidé avec succès.")
-
-    def load_all(self):
-        # Un seul aller-retour Redis pour toutes les clés (au lieu de 9 GET)
-        cached = r.mget(CACHE_KEYS)
-        if all(cached):
-            print("⚡ Chargement des données depuis le cache Redis...")
-            for key, raw in zip(CACHE_KEYS, cached):
-                setattr(self, key, pickle.loads(raw))
-            print("✅ Chargement depuis Redis terminé.")
-            return
-
-        print("⏳ Cache vide. Chargement depuis les fichiers sources...")
-        loader = make_loader()
-        for key, method in CACHE_SOURCES.items():
-            setattr(self, key, getattr(loader, method)())
-        self.dic_produits = loader._build_product_dic(self.produits)
-
-        print("💾 Sauvegarde des données dans Redis pour les prochains appels...")
-        pipe = r.pipeline()
-        for key in CACHE_KEYS:
-            pipe.set(key, pickle.dumps(getattr(self, key)), ex=86400)  # 24h
-        pipe.execute()
-        print("✅ Chargement et mise en cache terminés.")
-
-
-# Instanciation au lancement du serveur
+# Chargement en arrière-plan : le serveur répond tout de suite et l'interface
+# affiche la progression (voir /api/cache/status)
 redis_cache = RedisCache()
+
+
+@app.before_request
+def _start_loading():
+    # Couvre tous les modes de lancement (python app.py, flask run, tests)
+    redis_cache.ensure_loading()
+
+
+def require_data(view):
+    """Répond 503 tant que les données ne sont pas chargées."""
+
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if not redis_cache.ready:
+            return (
+                jsonify(
+                    {
+                        "status": "loading",
+                        "message": "Données en cours de chargement, réessayez dans un instant.",
+                        "cache": redis_cache.status(),
+                    }
+                ),
+                503,
+            )
+        return view(*args, **kwargs)
+
+    return wrapper
+
 
 # Un seul job à la fois : les logs passent par un channel Redis unique, deux jobs
 # simultanés mélangeraient leurs logs et le premier "DONE" fermerait les deux flux.
@@ -87,6 +58,7 @@ def home():
 
 
 @app.route("/customer/catalogue", methods=["GET"])
+@require_data
 def get_customer_catalogue():
     catalogue = DataLoader()._generate_customer_catalogue(
         redis_cache.clients, redis_cache.zd01
@@ -125,6 +97,25 @@ def clear_redis_cache():
     return jsonify({"status": "cache clear"}), 200
 
 
+@app.route("/api/cache/status", methods=["GET"])
+def cache_status():
+    return jsonify(redis_cache.status())
+
+
+@app.route("/api/cache/load", methods=["POST"])
+def cache_load():
+    """
+    (Re)lance le chargement des données. {"force": true} relit les fichiers
+    sources au lieu du cache Redis (bouton « Charger le cache »).
+    """
+    force = bool((request.get_json(silent=True) or {}).get("force"))
+    if job_lock.locked():
+        return _error("Un job d'édition est en cours : rechargement impossible.", 409)
+    if not redis_cache.start_loading(force=force):
+        return _error("Un chargement est déjà en cours.", 409)
+    return jsonify({"status": "loading", "force": force}), 202
+
+
 # --------------------- CONSULTATION DE PRIX ------------------
 
 
@@ -137,11 +128,13 @@ def _pricing_params():
 
 
 @app.route("/api/pricing/meta", methods=["GET"])
+@require_data
 def pricing_meta():
     return jsonify(get_analytics(redis_cache).meta())
 
 
 @app.route("/api/pricing/dashboard", methods=["GET"])
+@require_data
 def pricing_dashboard():
     filters, include_derog = _pricing_params()
     try:
@@ -159,6 +152,7 @@ def pricing_dashboard():
 
 
 @app.route("/api/pricing/export.csv", methods=["GET"])
+@require_data
 def pricing_export():
     filters, include_derog = _pricing_params()
     csv = get_analytics(redis_cache).export_csv(filters, include_derog)
@@ -196,6 +190,7 @@ def _parse_consolidated(clients_ids):
 
 
 @app.route("/api/edit-grid", methods=["POST"])
+@require_data
 def edit_grid():
     data = request.get_json(silent=True) or {}
 
@@ -258,4 +253,8 @@ def edit_grid():
 
 
 if __name__ == "__main__":
+    # Avec le rechargement automatique (debug), seul le processus enfant sert les
+    # requêtes : on ne charge les données que dans celui-là.
+    if os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+        redis_cache.start_loading()
     app.run(host="0.0.0.0", port=5000, debug=True, threaded=True)

@@ -33,10 +33,6 @@
     </div>
 
     <main class="content">
-        <!-- VUE : LOADER -->
-         <!-- <div id="loader" class="loader-section"></div> -->
-
-
         <!-- VUE : ÉDITION DE GRILLE -->
         <section id="edition" class="view-section active">
             <header>
@@ -181,6 +177,11 @@
                 </div>
             </div>
 
+            <div id="pricing-loader" class="inline-loader hidden" aria-live="polite">
+                <div class="spinner small" aria-hidden="true"></div>
+                <span>Préparation de l'analyse des prix…</span>
+            </div>
+
             <div id="pricing-body" class="pricing-body">
                 <div id="pricing-empty" class="card hidden"><p>Aucune ligne de prix pour cette sélection.</p></div>
 
@@ -242,6 +243,24 @@
         </div>
     </aside>
 
+    <!-- LOADER : mise en cache des données -->
+    <div id="data-loader" class="data-loader hidden" role="dialog" aria-modal="true" aria-labelledby="data-loader-title">
+        <div class="data-loader-card">
+            <div class="spinner" aria-hidden="true"></div>
+            <h2 id="data-loader-title">Mise en cache des données</h2>
+            <p id="data-loader-step" class="data-loader-step" aria-live="polite">Démarrage…</p>
+            <div class="progress" role="progressbar" aria-labelledby="data-loader-title" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div class="progress-bar" id="data-loader-bar"></div>
+            </div>
+            <p id="data-loader-meta" class="data-loader-meta"></p>
+            <div id="data-loader-error" class="data-loader-error hidden">
+                <p id="data-loader-error-msg"></p>
+                <button type="button" id="data-loader-retry" class="btn-primary">Réessayer</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/cache.js"></script>
     <script src="/static/js/script.js"></script>
     <script src="/static/js/pricing.js"></script>
     <script src="/static/js/layout.js"></script>

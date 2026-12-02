@@ -440,8 +440,13 @@ const PricingDashboard = (() => {
 
     // ------------------------------------------------------------- init
     async function init() {
+        await DataStatus.ready();
+        // Premier affichage : la table d'analyse est construite côté serveur
+        $('pricing-loader').classList.remove('hidden');
         await loadPlotly();
-        state.meta = await (await fetch('/api/pricing/meta')).json();
+        const metaResponse = await fetch('/api/pricing/meta');
+        if (!metaResponse.ok) throw new Error(`HTTP ${metaResponse.status}`);
+        state.meta = await metaResponse.json();
 
         const gran = $('pt-granularity');
         state.meta.dimensions.forEach(d => { const o = el('option', d.label); o.value = d.key; gran.appendChild(o); });
@@ -493,6 +498,7 @@ const PricingDashboard = (() => {
 
         state.ready = true;
         await refresh();
+        $('pricing-loader').classList.add('hidden');
     }
 
     return {
@@ -501,6 +507,7 @@ const PricingDashboard = (() => {
                 state.initializing = true;
                 init().catch(err => {
                     console.error(err);
+                    $('pricing-loader').classList.add('hidden');
                     alert(`Impossible d'initialiser la consultation de prix : ${err.message}`);
                     state.initializing = false;
                 });

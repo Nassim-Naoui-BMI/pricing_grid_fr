@@ -90,10 +90,7 @@ def test_invalid_granularity(analytics):
 
 # ------------------------------------------------------------------ API
 @pytest.fixture
-def client():
-    import app as flask_app
-
-    flask_app.app.config["TESTING"] = True
+def client(flask_app):
     with flask_app.app.test_client() as c:
         yield c
 
