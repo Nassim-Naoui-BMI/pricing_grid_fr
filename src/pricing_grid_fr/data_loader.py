@@ -6,7 +6,6 @@ from src.pricing_grid_fr import config
 class DataLoader:
     def __init__(self):
         """Initialise le DataLoader en utilisant les paramètres de config.py"""
-        # self.load_all()
         pass
 
     def load_all(self):
@@ -28,7 +27,12 @@ class DataLoader:
     @staticmethod
     def _clean_rate(series: pd.Series, divide_by_100: bool = True) -> pd.Series:
         s = series.astype(str)
-        s = s.str.replace("-", "").str.replace(" ", "").str.replace(",", ".")
+        s = (
+            s.str.replace(".", "")
+            .str.replace("-", "")
+            .str.replace(" ", "")
+            .str.replace(",", ".")
+        )
         s = s.replace("0.000", np.nan)
         s = pd.to_numeric(s, errors="coerce")
         if divide_by_100:
@@ -223,25 +227,5 @@ class DataLoader:
 
         df["Rate_float"] = df["Rate"].astype(str).str.replace(",", ".").astype(float)
         df["ZECO"] = df["Rate_float"] / df["Per"]
-
-        # ------ TEST DATA VALIDATION ------
-        test = pd.merge(df, self.produits[["Article"]], how="inner", on="Article")
-        test = pd.merge(
-            test,
-            self.zpr0[["Article", "Unit of Measure"]],
-            how="inner",
-            on="Article",
-            suffixes=("_zeco", "_zpr0"),
-        )
-
-        mask = test["Unit of Measure_zeco"] != test["Unit of Measure_zpr0"]
-        test_false = test[mask]
-
-        for _, row in test_false.iterrows():
-            df.loc[df["Article"] == row["Article"], "Unit of Measure"] = row[
-                "Unit of Measure_zpr0"
-            ]
-
-        # ------ TEST DATA VALIDATION ------
 
         return df[["Article", "ZECO", "Unit of Measure"]]

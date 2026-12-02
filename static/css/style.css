@@ -1,6 +1,10 @@
 :root {
     --primary: #2563eb;
     --primary-hover: #1d4ed8;
+    --secondary: #ffe554;
+    --secondary-hover: #ffd902;
+    --tertiary: #88E788;
+    --tertiary-hover: #53ce53;
     --bg-color: #f3f4f6;
     --card-bg: #ffffff;
     --text-main: #1f2937;
@@ -52,10 +56,14 @@ select:disabled { background: #f9fafb; cursor: not-allowed; }
 .filters-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
 
 /* Action Bar */
-.action-bar { display: flex; justify-content: flex-end; align-items: center; background: white; padding: 1.5rem; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+.action-bar { display: flex; justify-content: flex-end; align-items: center; gap: 1em;background: white; padding: 1.5rem; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
 #client-count { font-weight: 600; color: var(--text-muted); }
 .btn-primary { background: var(--primary); color: white; border: none; padding: 0.75rem 2rem; font-size: 1rem; border-radius: 8px; cursor: pointer; font-weight: bold; transition: background 0.2s; }
 .btn-primary:hover { background: var(--primary-hover); }
+.btn-secondary { background: var(--secondary); color: rgb(100, 86, 4); border: none; padding: 0.75rem 2rem; font-size: 1rem; border-radius: 8px; cursor: pointer; font-weight: bold; transition: background 0.2s; }
+.btn-secondary:hover { background: var(--secondary-hover); }
+.btn-tertiary { background: var(--tertiary); color: rgb(4, 100, 20); border: none; padding: 0.75rem 2rem; font-size: 1rem; border-radius: 8px; cursor: pointer; font-weight: bold; transition: background 0.2s; }
+.btn-tertiary:hover { background: var(--tertiary-hover); }
 
 /* --- Autocomplétion --- */
 .autocomplete-container { position: relative; }

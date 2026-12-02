@@ -8,7 +8,7 @@ from src.pricing_grid_fr.orchestrator import GridOrchestrator
 
 app = Flask(__name__)
 
-# ⚠️ CORRECTION 1 : Retrait de decode_responses=True
+
 # On laisse Redis renvoyer des bytes bruts pour que pickle.loads fonctionne.
 r = redis.Redis(host="localhost", port=6379, db=0)
 
@@ -29,6 +29,22 @@ class RedisCache:
         if data:
             return pickle.loads(data)
         return None
+
+    def clear_cache(self):
+        """Supprime uniquement les clés de données chargées en cache."""
+        keys_to_delete = [
+            "clients",
+            "produits",
+            "dic_produits",
+            "zpr0",
+            "zd01",
+            "zd03_art",
+            "zd03_ph6",
+            "zd03_derog",
+            "zeco",
+        ]
+        r.delete(*keys_to_delete)
+        print("🧹 Cache des données tarifaires vidé avec succès.")
 
     def load_all(self):
         if r.exists("clients"):
@@ -99,6 +115,13 @@ def progress_stream():
     notifier = ProgressNotifier()
 
     return Response(notifier.listen_logs(), mimetype="text/event-stream")
+
+
+@app.route("/api/clear-cache")
+def clear_redis_cache():
+    redis_cache.clear_cache()
+
+    return jsonify({"status": "cache clear"}), 200
 
 
 @app.route("/api/edit-grid", methods=["POST"])
