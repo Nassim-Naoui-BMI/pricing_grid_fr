@@ -127,7 +127,8 @@ class GridBuilder:
                 continue
             # Masque et calcul Niveau 1
             mask_h1 = df["Hiérarchie 1"] == key
-            add(key, np.nan, 1)
+            # Remise moyenne de la famille (ex : toute la gamme Béton)
+            add(key, df.loc[mask_h1, "Remise totale"].mean(), 1)
 
             # Niveau 2 & 3
             for jkey, h3_list in h2_dict.items():
@@ -142,7 +143,8 @@ class GridBuilder:
                         df["Hiérarchie 2"].str.slice(0, 11) == "Accessoires"
                     )
 
-                add(jkey, np.nan, 2)
+                # Remise moyenne de la sous-famille (ex : Tuiles Béton)
+                add(jkey, df.loc[mask_h2, "Remise totale"].mean(), 2)
 
                 # Niveau 3 : une seule passe groupby au lieu d'un filtre par profil
                 means_h3 = df.loc[mask_h2].groupby("Hiérarchie 3")["Remise totale"].mean()

@@ -229,3 +229,23 @@ def test_homonym_hierarchy_label_prefixed(cache):
     label, ids = next(iter(group_ids(cache, "cust_sales_level_2").items()))
     (g,) = GridOrchestrator(cache).build_groups("h2", [ids])
     assert g.label == label
+
+
+def test_summary_family_and_subfamily_means(cache):
+    df = PricingEngine(cache).calculate_grid(int(cache.zd01["id_externe"].iloc[0]))
+    summary, _ = GridBuilder(cache)._build_summary(df, cache.dic_produits)
+    means = dict(zip(summary["Catégorie"], summary["Remise Moyenne"]))
+
+    beton = df[df["Hiérarchie 1"] == "Béton"]
+    assert means["Béton"] == pytest.approx(beton["Remise totale"].mean())
+    assert means["Tuiles Béton"] == pytest.approx(
+        df.loc[df["Hiérarchie 2"] == "Tuiles Béton", "Remise totale"].mean()
+    )
+    assert means["Accessoires Terre Cuite"] == pytest.approx(
+        df.loc[
+            (df["Hiérarchie 1"] == "Terre Cuite")
+            & df["Hiérarchie 2"].str.startswith("Accessoires"),
+            "Remise totale",
+        ].mean()
+    )
+    assert summary["Remise Moyenne"].notna().all()
