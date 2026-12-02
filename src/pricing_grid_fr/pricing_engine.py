@@ -1,12 +1,38 @@
+from typing import Iterable, Union
+
 import pandas as pd
 import numpy as np
 from src.pricing_grid_fr import config
+
+COLS_COMMUNES = [
+    "Article",
+    "Legacy code",
+    "Code EAN",
+    "Libellé Article",
+    "Coloris",
+    "Hiérarchie 1",
+    "Hiérarchie 2",
+    "Hiérarchie 3",
+    "Conditionnement",
+    "Poids unitaire",
+    "Unité de facturation",
+    "Prix tarif public HT",
+]
+COLS_STD = COLS_COMMUNES + ["Remise totale", "Prix diffus", "Eco-contrib"]
+COLS_DEROG = COLS_COMMUNES + ["Prix Dérog - 4001473", "Eco-contrib"]
+
+# Colonnes ajoutées en tête des grilles consolidées (une ligne par agence x article)
+COLS_CLIENT = ["N° client", "Nom client"]
 
 
 class PricingEngine:
     def __init__(self, data_loader):
         self.db = data_loader
         self.master_products = self._build_master_products()
+        self._noms_clients = (
+            self.db.clients.drop_duplicates("id_externe")
+            .set_index("id_externe")["nom_client"]
+        )
 
     def _build_master_products(self) -> pd.DataFrame:
         """Construit le socle commun (Produits + ZPR0 + ZECO) au démarrage."""
@@ -28,10 +54,27 @@ class PricingEngine:
 
         return df
 
-    def calculate_grid(self, client_id: int, is_derog: bool = False) -> pd.DataFrame:
-        """Génère la grille tarifaire complète pour un client donné."""
-        df = self.master_products.copy()
-        df["id_externe"] = client_id
+    def calculate_grid(
+        self,
+        client_ids: Union[int, Iterable[int]],
+        is_derog: bool = False,
+        consolidated: bool = False,
+    ) -> pd.DataFrame:
+        """
+        Génère la grille tarifaire pour un ou plusieurs clients.
+
+        - client_ids : un id client (grille individuelle) ou une liste d'ids.
+          Le calcul multi-clients est vectorisé (produit cartésien clients x articles
+          puis mêmes jointures que pour un client seul), sans boucle Python.
+        - consolidated : ajoute en tête les colonnes "N° client" / "Nom client"
+          (une ligne par agence x article), triées par client puis par article.
+        """
+        if isinstance(client_ids, (int, np.integer)):
+            client_ids = [int(client_ids)]
+        clients = pd.DataFrame({"id_externe": list(dict.fromkeys(client_ids))})
+
+        # Clients en tête -> lignes regroupées par client, ordre des articles conservé
+        df = clients.merge(self.master_products, how="cross")
 
         # 1. Remise de base (ZD01)
         df = pd.merge(df, self.db.zd01, how="left", on="id_externe")
@@ -49,29 +92,7 @@ class PricingEngine:
             df["Prix Dérog - 4001473"] = round(
                 df["Rate"] * (1 - df["ZD01"]) * (1 - df["Dérog"]), 2
             )
-
-            # Mise en forme finale Dérog
-            df = df.rename(
-                columns={"Rate": "Prix tarif public HT", "ZECO": "Eco-contrib"}
-            )
-            cols_derog = [
-                "Article",
-                "Legacy code",
-                "Code EAN",
-                "Libellé Article",
-                "Coloris",
-                "Hiérarchie 1",
-                "Hiérarchie 2",
-                "Hiérarchie 3",
-                "Conditionnement",
-                "Poids unitaire",
-                "Unité de facturation",
-                "Prix tarif public HT",
-                "Prix Dérog - 4001473",
-                "Eco-contrib",
-            ]
-
-            df = df.loc[:, [c for c in cols_derog if c in df.columns]]
+            cols = COLS_DEROG
 
         else:
             # --- LOGIQUE STANDARD (DIFFUS) ---
@@ -97,32 +118,20 @@ class PricingEngine:
             df["Remise totale"] = round(
                 (df["Rate"] - df["Prix diffus"]) / df["Rate"], 2
             )
+            cols = COLS_STD
 
-            # Mise en forme finale Standard
-            df = df.rename(
-                columns={"Rate": "Prix tarif public HT", "ZECO": "Eco-contrib"}
-            )
-            cols_std = [
-                "Article",
-                "Legacy code",
-                "Code EAN",
-                "Libellé Article",
-                "Coloris",
-                "Hiérarchie 1",
-                "Hiérarchie 2",
-                "Hiérarchie 3",
-                "Conditionnement",
-                "Poids unitaire",
-                "Unité de facturation",
-                "Prix tarif public HT",
-                "Remise totale",
-                "Prix diffus",
-                "Eco-contrib",
-            ]
+        # Mise en forme finale
+        df = df.rename(columns={"Rate": "Prix tarif public HT", "ZECO": "Eco-contrib"})
 
-            df = df.loc[:, [c for c in cols_std if c in df.columns]]
+        if consolidated:
+            df["N° client"] = df["id_externe"]
+            df["Nom client"] = df["id_externe"].map(self._noms_clients)
+            cols = COLS_CLIENT + cols
 
-        # Exclure les articles sans prix
-        df = df[df["Prix tarif public HT"] != 0].copy()
+        df = df.loc[:, [c for c in cols if c in df.columns]]
+
+        # Exclure les articles sans prix (prix à 0 ou absent de ZPR0)
+        prix = df["Prix tarif public HT"]
+        df = df[prix.notna() & (prix != 0)].copy()
 
         return df

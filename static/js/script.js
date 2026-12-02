@@ -1,14 +1,20 @@
-document.addEventListener("DOMContentLoaded", async () => {    
-    
-    
-    // 1. INITIALISATION DE LA DB LOCALE (Mock data pour l'exemple)
-    const mockData = await  getCustomerCatalogue() || [];
+document.addEventListener("DOMContentLoaded", async () => {
 
-    localStorage.setItem("clientsDB", JSON.stringify(mockData));
-    const clients = JSON.parse(localStorage.getItem("clientsDB"));
-    console.log(clients)
+    // 1. CHARGEMENT DES DONNÉES
+    // (plus de copie dans localStorage : inutile et limité à ~5 Mo par navigateur)
+    const [clients, groupLevels] = await Promise.all([
+        getJSON("/customer/catalogue").then(d => d || []),
+        getJSON("/api/group-levels").then(d => d || []),
+    ]);
+    const levelsByKey = Object.fromEntries(groupLevels.map(l => [l.key, l]));
 
-    
+    const DESTINATIONS = {
+        national: "Grilles Nationales",
+        regional: "Grilles Régionales",
+        dr: "Racine des dossiers DR",
+        dc: "Racine des dossiers DC",
+    };
+
     // Éléments du DOM
     const elements = {
         search: document.getElementById('search-client'),
@@ -19,17 +25,45 @@ document.addEventListener("DOMContentLoaded", async () => {
         h1: document.getElementById('filter-h1'),
         h2: document.getElementById('filter-h2'),
         h3: document.getElementById('filter-h3'),
+        typeGrille: document.getElementById('type-grille'),
+        niveau: document.getElementById('niveau'),
+        niveauGroup: document.getElementById('niveau-group'),
+        consolideeInfo: document.getElementById('consolidee-info'),
+        destinationLabel: document.getElementById('destination-label'),
+        tableTitle: document.getElementById('table-title'),
+        tableHead: document.querySelector('#clients-table thead'),
         tableBody: document.querySelector('#clients-table tbody'),
-        count: document.getElementById('client-count')
     };
 
-    let currentFilteredIds = []
+    // État de l'écran
+    let filteredClients = [];
+    let currentGroups = [];             // [{key, label, ids, dr}]
+    const excludedGroups = new Set();   // groupes décochés par l'utilisateur
+
+    const isConsolidee = () => elements.typeGrille.value === 'consolidee';
+    const currentLevel = () => levelsByKey[elements.niveau.value];
+
+    // Sélecteur "Regroupement" (alimenté par l'API -> une seule source de vérité)
+    groupLevels.forEach(level => {
+        const opt = document.createElement('option');
+        opt.value = level.key;
+        opt.textContent = level.label;
+        elements.niveau.appendChild(opt);
+    });
+
+    // Petit utilitaire : crée un élément avec du texte (pas d'innerHTML sur les données)
+    function el(tag, text, className) {
+        const node = document.createElement(tag);
+        if (text !== undefined && text !== null) node.textContent = text;
+        if (className) node.className = className;
+        return node;
+    }
 
     // 2. LOGIQUE D'AUTOCOMPLÉTION
-    elements.search.addEventListener('input', function() {
+    elements.search.addEventListener('input', function () {
         const val = this.value.toLowerCase();
         elements.autocompleteList.innerHTML = '';
-        
+
         if (!val) {
             applyFilters();
             return;
@@ -38,13 +72,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         const matches = clients.filter(c => {
             const nomClient = c.nom_client ? String(c.nom_client).toLowerCase() : "";
             const idExterne = c.id_externe ? String(c.id_externe).toLowerCase() : "";
-            
             return nomClient.includes(val) || idExterne.includes(val);
         }).slice(0, 10);
 
         matches.forEach(match => {
             const li = document.createElement('li');
-            li.innerHTML = `<strong>${match.id_externe}</strong> - ${match.nom_client}`;
+            li.appendChild(el('strong', match.id_externe));
+            li.appendChild(document.createTextNode(` - ${match.nom_client}`));
             li.addEventListener('click', () => {
                 elements.search.value = match.id_externe; // Rempli avec l'ID précis
                 elements.autocompleteList.innerHTML = '';
@@ -52,7 +86,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             });
             elements.autocompleteList.appendChild(li);
         });
-        
+
         applyFilters(); // Applique le filtre en cours de frappe
     });
 
@@ -63,7 +97,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     });
 
-    // 3. LOGIQUE DES FILTRES ET DU TABLEAU
+    // 3. LOGIQUE DES FILTRES
     function getUniqueValues(data, key) {
         return [...new Set(data.map(item => item[key]))].filter(Boolean).sort();
     }
@@ -71,27 +105,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     function populateSelect(selectElement, options, currentValue) {
         selectElement.innerHTML = '<option value="">Toutes / Tous</option>';
         options.forEach(opt => {
-            const optionEl = document.createElement('option');
+            const optionEl = el('option', opt);
             optionEl.value = opt;
-            optionEl.textContent = opt;
             if (opt === currentValue) optionEl.selected = true;
             selectElement.appendChild(optionEl);
         });
-    }
-
-    function renderTable(data) {
-        elements.tableBody.innerHTML = '';
-        data.forEach(client => {
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td>${client.id_externe}</td>
-                <td>${client.nom_client}</td>
-                <td>${client.code_dep}</td>
-                <td>${client.dc}</td>
-            `;
-            elements.tableBody.appendChild(tr);
-        });
-        elements.count.textContent = data.length;
     }
 
     function applyFilters() {
@@ -103,7 +121,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const h2Val = elements.h2.value;
         const h3Val = elements.h3.value;
 
-        const filteredClients = clients.filter(client => {
+        filteredClients = clients.filter(client => {
             const nomClient = client.nom_client ? String(client.nom_client).toLowerCase() : "";
             const idExterne = client.id_externe ? String(client.id_externe).toLowerCase() : "";
             const matchSearch = nomClient.includes(searchVal) || idExterne.includes(searchVal);
@@ -124,29 +142,154 @@ document.addEventListener("DOMContentLoaded", async () => {
         populateSelect(elements.h2, getUniqueValues(filteredClients, 'cust_sales_level_2'), h2Val);
         populateSelect(elements.h3, getUniqueValues(filteredClients, 'cust_sales_level_3'), h3Val);
 
-        renderTable(filteredClients); // Met à jour le tableau affiché
+        render();
+    }
 
-        currentFilteredIds = filteredClients.map(client => client.id_externe)
-        
+    // 4. REGROUPEMENT (GRILLES CONSOLIDÉES)
+    // Chaque valeur distincte du niveau choisi parmi les clients filtrés = 1 groupe.
+    // Pour Niv 2 / Niv 3, le groupe est identifié par son chemin complet
+    // (Niv 1 > Niv 2 > Niv 3) : un même nom sous deux parents = deux groupes,
+    // affichés avec leur parent en préfixe (même règle que le serveur).
+    // Les clients sans valeur pour ce niveau ne peuvent pas être regroupés.
+    const pathOf = (client, level) => [...(level.parents || []), level.column].map(c => client[c] ?? '');
+
+    function ambiguousValues(level) {
+        const paths = new Map();   // valeur -> ensemble des chemins de parents
+        clients.forEach(c => {
+            const value = c[level.column];
+            if (!value) return;
+            if (!paths.has(value)) paths.set(value, new Set());
+            paths.get(value).add(JSON.stringify(pathOf(c, level).slice(0, -1)));
+        });
+        return new Set([...paths].filter(([, p]) => p.size > 1).map(([v]) => v));
+    }
+
+    function computeGroups(data, level) {
+        const ambiguous = ambiguousValues(level);
+        const groups = new Map();
+        data.forEach(client => {
+            const value = client[level.column];
+            if (!value) return;
+            const path = pathOf(client, level);
+            const key = JSON.stringify(path);
+            if (!groups.has(key)) {
+                const label = ambiguous.has(value) ? path.filter(Boolean).join(' - ') : value;
+                groups.set(key, { key, label, ids: [], dr: client.dr });
+            }
+            groups.get(key).ids.push(client.id_externe);
+        });
+        return [...groups.values()].sort((a, b) => String(a.label).localeCompare(String(b.label)));
+    }
+
+    function selectedGroups() {
+        return currentGroups.filter(g => !excludedGroups.has(g.key));
+    }
+
+    // 5. AFFICHAGE DU TABLEAU
+    function setHead(columns) {
+        elements.tableHead.innerHTML = '';
+        const tr = document.createElement('tr');
+        columns.forEach(col => tr.appendChild(col instanceof Node ? col : el('th', col)));
+        elements.tableHead.appendChild(tr);
+    }
+
+    function render() {
+        const consolidee = isConsolidee();
+        elements.niveauGroup.classList.toggle('hidden', !consolidee);
+        elements.consolideeInfo.classList.toggle('hidden', !consolidee);
+        consolidee ? renderGroupsTable() : renderClientsTable();
+    }
+
+    function renderClientsTable() {
+        currentGroups = [];
+        setHead(['ID Externe', 'Nom Client', 'Dép.', 'DC']);
+        elements.tableTitle.textContent = `Clients correspondants (${filteredClients.length})`;
+
+        // Construction hors DOM puis insertion unique (évite un reflow par ligne)
+        const fragment = document.createDocumentFragment();
+        filteredClients.forEach(client => {
+            const tr = document.createElement('tr');
+            [client.id_externe, client.nom_client, client.code_dep, client.dc]
+                .forEach(v => tr.appendChild(el('td', v)));
+            fragment.appendChild(tr);
+        });
+        elements.tableBody.replaceChildren(fragment);
+    }
+
+    function renderGroupsTable() {
+        const level = currentLevel();
+        if (!level) return;
+        currentGroups = computeGroups(filteredClients, level);
+        elements.destinationLabel.textContent = DESTINATIONS[level.destination] || level.destination;
+
+        // Case "tout cocher"
+        const thCheck = el('th', null, 'col-check');
+        const checkAll = document.createElement('input');
+        checkAll.type = 'checkbox';
+        const nbSelected = selectedGroups().length;
+        checkAll.checked = currentGroups.length > 0 && nbSelected === currentGroups.length;
+        checkAll.indeterminate = nbSelected > 0 && nbSelected < currentGroups.length;
+        checkAll.addEventListener('change', () => {
+            currentGroups.forEach(g => checkAll.checked ? excludedGroups.delete(g.key) : excludedGroups.add(g.key));
+            renderGroupsTable();
+        });
+        thCheck.appendChild(checkAll);
+
+        const showDr = level.destination === 'dc';
+        setHead([thCheck, level.label, 'Nb agences', ...(showDr ? ['DR'] : []), 'Aperçu des agences']);
+
+        const fragment = document.createDocumentFragment();
+        currentGroups.forEach(group => {
+            const excluded = excludedGroups.has(group.key);
+            const tr = el('tr', null, excluded ? 'group-excluded' : '');
+
+            const tdCheck = el('td', null, 'col-check');
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.checked = !excluded;
+            cb.addEventListener('change', () => {
+                cb.checked ? excludedGroups.delete(group.key) : excludedGroups.add(group.key);
+                renderGroupsTable();
+            });
+            tdCheck.appendChild(cb);
+            tr.appendChild(tdCheck);
+
+            tr.appendChild(el('td', group.label));
+            tr.appendChild(el('td', group.ids.length));
+            if (showDr) tr.appendChild(el('td', group.dr));
+            const preview = group.ids.slice(0, 5).join(', ') + (group.ids.length > 5 ? ', …' : '');
+            tr.appendChild(el('td', preview));
+            fragment.appendChild(tr);
+        });
+        elements.tableBody.replaceChildren(fragment);
+
+        const selected = selectedGroups();
+        const nbAgences = selected.reduce((n, g) => n + g.ids.length, 0);
+        const sansNiveau = filteredClients.filter(c => !c[level.column]).length;
+        elements.tableTitle.textContent =
+            `Groupes sélectionnés (${selected.length} / ${currentGroups.length}) · ${nbAgences} agence(s)` +
+            (sansNiveau ? ` · ${sansNiveau} client(s) sans ${level.label} ignoré(s)` : '');
     }
 
     // Attacher les événements aux filtres
-    ['dr', 'dc', 'dep', 'h1','h2','h3'].forEach(key => {
+    ['dr', 'dc', 'dep', 'h1', 'h2', 'h3'].forEach(key => {
         elements[key].addEventListener('change', applyFilters);
+    });
+    elements.typeGrille.addEventListener('change', render);
+    elements.niveau.addEventListener('change', () => {
+        excludedGroups.clear(); // les groupes changent de nature avec le niveau
+        render();
     });
 
     applyFilters(); // Initialisation au démarrage
 
-    // 4. GESTION DU TERMINAL ET DU JOB
+    // 6. GESTION DU TERMINAL ET DU JOB
     const terminal = document.getElementById('terminal-sidebar');
     const terminalContent = document.getElementById('terminal-content');
     const btnLaunchJob = document.getElementById('btn-launch-job');
 
     function logToTerminal(message, type = 'info') {
-        const div = document.createElement('div');
-        div.className = `log log-${type}`;
-        const time = new Date().toLocaleTimeString();
-        div.textContent = `[${time}] ${message}`;
+        const div = el('div', `[${new Date().toLocaleTimeString()}] ${message}`, `log log-${type}`);
         terminalContent.appendChild(div);
         terminalContent.scrollTop = terminalContent.scrollHeight; // Auto-scroll
     }
@@ -155,93 +298,96 @@ document.addEventListener("DOMContentLoaded", async () => {
         terminal.classList.remove('open');
     });
 
+    function buildPayload() {
+        const base = {
+            marque: document.getElementById('marque').value,
+            type_grille: elements.typeGrille.value,
+        };
+        if (isConsolidee()) {
+            // [[group_1], [group_2], ...] : 1 sous-liste = 1 grille consolidée
+            return { ...base, niveau: elements.niveau.value, clients_ids: selectedGroups().map(g => g.ids) };
+        }
+        return { ...base, clients_ids: filteredClients.map(c => c.id_externe) };
+    }
+
     btnLaunchJob.addEventListener('click', () => {
-        const clientCount = parseInt(elements.count.textContent);
-        if (clientCount === 0) {
-            alert("Veuillez sélectionner au moins un client pour générer une grille.");
+        const payload = buildPayload();
+        if (payload.clients_ids.length === 0) {
+            alert(isConsolidee()
+                ? "Veuillez sélectionner au moins un groupe pour générer une grille consolidée."
+                : "Veuillez sélectionner au moins un client pour générer une grille.");
             return;
         }
-
-        // Préparation du payload avec le format JSON exact attendu
-        const payload = {
-            marque: document.getElementById('marque').value,
-            type_grille: document.getElementById('type-grille').value,
-            clients_ids: currentFilteredIds // Utilise le tableau d'IDs mis à jour par tes filtres
-        };
-
-        console.log(payload)
+        console.log(payload);
 
         // Ouverture du terminal et préparation de l'UI
         terminal.classList.add('open');
-        terminalContent.innerHTML = ''; // Reset du terminal
+        terminalContent.innerHTML = '';
         btnLaunchJob.disabled = true;   // Empêche le double clic pendant le traitement
-        
-        logToTerminal('Initialisation de la requête...', 'info');
-        logToTerminal(`Génération pour ${clientCount} client(s) (Marque: ${payload.marque}, Type: ${payload.type_grille})...`, 'warning');
 
-        try {
-            // 1. Appel réseau POST vers la nouvelle route Flask
+        const description = isConsolidee()
+            ? `${payload.clients_ids.length} grille(s) consolidée(s) par ${currentLevel().label}`
+            : `${payload.clients_ids.length} client(s)`;
+        logToTerminal('Initialisation de la requête...', 'info');
+        logToTerminal(`Génération pour ${description} (Marque: ${payload.marque}, Type: ${payload.type_grille})...`, 'warning');
+
+        const finish = (evtSource) => {
+            evtSource.close();
+            btnLaunchJob.disabled = false;
+        };
+
+        // 1. On ouvre d'abord le flux de logs, puis on lance le job une fois le flux
+        //    connecté : aucun log émis par le worker au démarrage n'est perdu.
+        const evtSource = new EventSource("/api/progress");
+        let jobStarted = false;
+
+        evtSource.onopen = () => {
+            if (jobStarted) return;   // reconnexion automatique : ne pas relancer le job
+            jobStarted = true;
+
             fetch('/api/edit-grid', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
-            }).then(response => {
+            }).then(async response => {
                 if (!response.ok) {
-                    logToTerminal(`Erreur serveur HTTP: ${response.status}`, 'error');
+                    const body = await response.json().catch(() => ({}));
+                    logToTerminal(`Erreur serveur HTTP ${response.status} : ${body.message || ''}`, 'error');
+                    finish(evtSource);
                 }
             }).catch(err => {
                 logToTerminal(`Erreur réseau: ${err.message}`, 'error');
+                finish(evtSource);
             });
+        };
 
-            // 2. Écoute immédiate des logs via la route SSE
-            const evtSource = new EventSource("/api/progress");
-            
-            evtSource.onmessage = function(event) {
-                const logData = JSON.parse(event.data);
-                
-                // Choix de la couleur selon l'étape du worker
-                let logType = 'info';
-                if (logData.step === 'START') logType = 'warning';
-                if (logData.step === 'PROGRESS') logType = 'success';
-                if (logData.step === 'DONE') logType = 'success';
-                if (logData.step === 'ERROR') logType = 'error';
+        // 2. Logs en temps réel
+        const LOG_TYPES = { START: 'warning', PROGRESS: 'success', DONE: 'success', WARNING: 'warning', ERROR: 'error' };
+        evtSource.onmessage = function (event) {
+            const logData = JSON.parse(event.data);
+            logToTerminal(`[${logData.step}] ${logData.message}`, LOG_TYPES[logData.step] || 'info');
 
-                // Écriture en temps réel dans le terminal
-                logToTerminal(`[${logData.step}] ${logData.message}`, logType);
-                
-                // Si le job est terminé (succès ou échec), on ferme la connexion
-                if (logData.step === "DONE" || logData.step === "ERROR") {
-                    evtSource.close();
-                    btnLaunchJob.disabled = false; // Réactivation du bouton
-                }
-            };
+            // Si le job est terminé (succès ou échec), on ferme la connexion
+            if (logData.step === "DONE" || logData.step === "ERROR") finish(evtSource);
+        };
 
-            evtSource.onerror = function(err) {
-                console.error("Erreur de flux SSE:", err);
-                logToTerminal("Erreur de connexion au flux de logs Redis.", "error");
-                evtSource.close();
-                btnLaunchJob.disabled = false;
-            };
-
-        } catch (error) {
-            logToTerminal(`Erreur inattendue: ${error.message}`, 'error');
-            btnLaunchJob.disabled = false;
-        }
+        evtSource.onerror = function (err) {
+            console.error("Erreur de flux SSE:", err);
+            logToTerminal("Erreur de connexion au flux de logs Redis.", "error");
+            finish(evtSource);
+        };
     });
 });
 
 
-async function getCustomerCatalogue() {
-  const url = "/customer/catalogue"; 
-  try {
-    const response = await fetch(url);
-    if (!response.ok) {
-      throw new Error(`Response status: ${response.status}`);
+async function getJSON(url) {
+    try {
+        const response = await fetch(url);
+        if (!response.ok) {
+            throw new Error(`Response status: ${response.status}`);
+        }
+        return await response.json();
+    } catch (error) {
+        console.error(url, error.message);
     }
-
-    const result = await response.json();
-    return result
-  } catch (error) {
-    console.error(error.message);
-  }
 }
