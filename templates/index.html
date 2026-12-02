@@ -7,22 +7,32 @@
     <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
-    <div class="sidebar">
+    <!-- Appliqué avant l'affichage : pas de « saut » de la sidebar au chargement -->
+    <script>
+        try { if (localStorage.getItem('sidebarCollapsed') === '1') document.body.classList.add('sidebar-collapsed'); } catch (e) {}
+    </script>
+    <div class="sidebar" id="sidebar">
         <div class="title">
             <img src="/static/BMI Logo RVB NEW.jpg" alt="BMI logo">
-            <h2>Pricing App</h2>
+            <h2 class="sidebar-text">Pricing App</h2>
         </div>
         <nav>
-            <button class="nav-btn active" data-target="edition">Édition de grille</button>
-            <button class="nav-btn" data-target="consultation">Consultation de prix</button>
+            <button class="nav-btn active" data-target="edition" title="Édition de grille">
+                <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
+                <span class="sidebar-text">Édition de grille</span>
+            </button>
+            <button class="nav-btn" data-target="consultation" title="Consultation de prix">
+                <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+                <span class="sidebar-text">Consultation de prix</span>
+            </button>
         </nav>
+        <button type="button" id="sidebar-toggle" class="sidebar-toggle" aria-controls="sidebar" aria-expanded="true" title="Réduire le menu">
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+            <span class="sidebar-text">Réduire le menu</span>
+        </button>
     </div>
 
     <main class="content">
-        <!-- VUE : LOADER -->
-         <!-- <div id="loader" class="loader-section"></div> -->
-
-
         <!-- VUE : ÉDITION DE GRILLE -->
         <section id="edition" class="view-section active">
             <header>
@@ -121,12 +131,103 @@
         </section>
 
         <!-- VUE : CONSULTATION DE PRIX -->
-        <section id="consultation" class="view-section">
+        <section id="consultation" class="view-section pricing-dash">
             <header>
+                {% if mock_mode %}<span class="mock-badge">MODE MOCK : données fictives</span>{% endif %}
                 <h1>Consultation de prix</h1>
+                <p>Décomposition du prix public en remises (ZD01, ZD03 famille, ZD03 article, dérogations), du global jusqu'au client et à l'article.</p>
             </header>
-            <div class="card">
-                <p><em>En construction...</em></p>
+
+            <!-- Filtres : une seule zone, elle s'applique à tout le tableau de bord -->
+            <div class="card pricing-filters">
+                <div class="pricing-filter-row">
+                    <span class="filter-row-label">Produit</span>
+                    <div class="input-group"><label for="pf-h1">Famille (H1)</label><select id="pf-h1" data-filter="h1"></select></div>
+                    <div class="input-group"><label for="pf-h2">Sous-famille (H2)</label><select id="pf-h2" data-filter="h2"></select></div>
+                    <div class="input-group"><label for="pf-h3">Profil (H3)</label><select id="pf-h3" data-filter="h3"></select></div>
+                    <div class="input-group wide"><label for="pf-article">Article</label><select id="pf-article" data-filter="article"></select></div>
+                </div>
+                <div class="pricing-filter-row">
+                    <span class="filter-row-label">Organisation commerciale</span>
+                    <div class="input-group"><label for="pf-dr">Directeur Régional (DR)</label><select id="pf-dr" data-filter="dr"></select></div>
+                    <div class="input-group"><label for="pf-dc">Délégué Commercial (DC)</label><select id="pf-dc" data-filter="dc"></select></div>
+                </div>
+                <div class="pricing-filter-row">
+                    <span class="filter-row-label">Client</span>
+                    <div class="input-group"><label for="pf-ch1">Hiérarchie Niv 1</label><select id="pf-ch1" data-filter="ch1"></select></div>
+                    <div class="input-group"><label for="pf-ch2">Hiérarchie Niv 2</label><select id="pf-ch2" data-filter="ch2"></select></div>
+                    <div class="input-group"><label for="pf-ch3">Hiérarchie Niv 3</label><select id="pf-ch3" data-filter="ch3"></select></div>
+                    <div class="input-group wide"><label for="pf-client">Client</label><select id="pf-client" data-filter="client"></select></div>
+                </div>
+                <div class="pricing-toolbar">
+                    <div class="input-group"><label for="pt-granularity">Granularité</label><select id="pt-granularity"></select></div>
+                    <div class="input-group"><label for="pt-scatter">Points du nuage</label><select id="pt-scatter"></select></div>
+                    <div class="input-group">
+                        <span class="label">Unité du bridge</span>
+                        <div class="segmented" role="group" aria-label="Unité du bridge">
+                            <button type="button" data-unit="pct" class="active">% du prix public</button>
+                            <button type="button" data-unit="eur">€ moyen / ligne</button>
+                        </div>
+                    </div>
+                    <label class="checkbox"><input type="checkbox" id="pt-derog" checked> Inclure les dérogations (73/74)</label>
+                    <div class="toolbar-actions">
+                        <button type="button" id="pt-reset" class="btn-ghost">Réinitialiser</button>
+                        <a id="pt-export" class="btn-ghost" href="#">Exporter le détail (CSV)</a>
+                    </div>
+                </div>
+            </div>
+
+            <div id="pricing-loader" class="inline-loader hidden" aria-live="polite">
+                <div class="spinner small" aria-hidden="true"></div>
+                <span>Préparation de l'analyse des prix…</span>
+            </div>
+
+            <div id="pricing-body" class="pricing-body">
+                <div id="pricing-empty" class="card hidden"><p>Aucune ligne de prix pour cette sélection.</p></div>
+
+                <div id="kpi-row" class="kpi-row" aria-live="polite"></div>
+
+                <div class="dash-grid">
+                    <div class="card chart-card" data-chart="bridge">
+                        <div class="chart-head">
+                            <div><h3>Bridge prix public → prix net</h3><p class="chart-sub" id="sub-bridge"></p></div>
+                            <button type="button" class="btn-ghost small" data-toggle-table>Tableau</button>
+                        </div>
+                        <div class="chart" id="chart-bridge"></div>
+                        <div class="chart-table hidden" id="table-bridge"></div>
+                    </div>
+                    <div class="card chart-card" data-chart="breakdown">
+                        <div class="chart-head">
+                            <div><h3>Remise moyenne par type</h3><p class="chart-sub" id="sub-breakdown"></p></div>
+                            <button type="button" class="btn-ghost small" data-toggle-table>Tableau</button>
+                        </div>
+                        <div class="chart" id="chart-breakdown"></div>
+                        <div class="chart-table hidden" id="table-breakdown"></div>
+                    </div>
+                    <div class="card chart-card" data-chart="box">
+                        <div class="chart-head">
+                            <div><h3>Dispersion de la remise totale</h3><p class="chart-sub" id="sub-box"></p></div>
+                            <button type="button" class="btn-ghost small" data-toggle-table>Tableau</button>
+                        </div>
+                        <div class="chart" id="chart-box"></div>
+                        <div class="chart-table hidden" id="table-box"></div>
+                    </div>
+                    <div class="card chart-card" data-chart="scatter">
+                        <div class="chart-head">
+                            <div><h3>Nuage de points</h3><p class="chart-sub" id="sub-scatter"></p></div>
+                            <button type="button" class="btn-ghost small" data-toggle-table>Tableau</button>
+                        </div>
+                        <div class="chart" id="chart-scatter"></div>
+                        <div class="chart-table hidden" id="table-scatter"></div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="chart-head">
+                        <div><h3>Détail des prix</h3><p class="chart-sub" id="sub-detail"></p></div>
+                    </div>
+                    <div class="table-responsive detail-table" id="table-detail"></div>
+                </div>
             </div>
         </section>
     </main>
@@ -142,6 +243,27 @@
         </div>
     </aside>
 
+    <!-- LOADER : mise en cache des données -->
+    <div id="data-loader" class="data-loader hidden" role="dialog" aria-modal="true" aria-labelledby="data-loader-title">
+        <div class="data-loader-card">
+            <div class="spinner" aria-hidden="true"></div>
+            <h2 id="data-loader-title">Mise en cache des données</h2>
+            <p id="data-loader-step" class="data-loader-step" aria-live="polite">Démarrage…</p>
+            <div class="progress" role="progressbar" aria-labelledby="data-loader-title" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div class="progress-bar" id="data-loader-bar"></div>
+            </div>
+            <p id="data-loader-meta" class="data-loader-meta"></p>
+            <div id="data-loader-error" class="data-loader-error hidden">
+                <p id="data-loader-error-msg"></p>
+                <button type="button" id="data-loader-retry" class="btn-primary">Réessayer</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/combobox.js"></script>
+    <script src="/static/js/cache.js"></script>
     <script src="/static/js/script.js"></script>
+    <script src="/static/js/pricing.js"></script>
+    <script src="/static/js/layout.js"></script>
 </body>
 </html>

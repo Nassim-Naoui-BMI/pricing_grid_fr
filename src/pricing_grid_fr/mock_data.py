@@ -14,7 +14,7 @@ from src.pricing_grid_fr.data_loader import DataLoader
 SEED = 42
 
 N_CLIENTS = 400
-N_ARTICLES_PAR_PROFIL = 4
+N_ARTICLES_PAR_PROFIL = 6
 
 DRS = {
     "DR Nord": ["DC Lille", "DC Rouen", "DC Amiens"],
@@ -173,8 +173,8 @@ class MockDataLoader(DataLoader):
         zd01 = []
         for _, c in clients.iterrows():
             base = base_par_groupe.get(c["cust_sales_level_1"], 0.25)
-            if rng.random() < 0.15:
-                base = round(base + float(rng.uniform(-0.05, 0.05)), 3)
+            if rng.random() < 0.30:
+                base = round(base + float(rng.uniform(-0.08, 0.08)), 3)
             zd01.append(base)
         df = pd.DataFrame({"id_externe": clients["id_externe"], "ZD01": zd01})
         # quelques clients sans ZD01 (exclus du catalogue)
@@ -184,15 +184,15 @@ class MockDataLoader(DataLoader):
         clients = self._load_clients()
         produits = self._load_produits()
         rng = np.random.default_rng(SEED + 4)
-        ids = rng.choice(clients["id_externe"], 120, replace=False)
+        ids = rng.choice(clients["id_externe"], 160, replace=False)
         rows = [
             {
                 "id_externe": int(i),
                 "Article": art,
-                "ZD03_ARTICLE": round(float(rng.uniform(0.02, 0.10)), 3),
+                "ZD03_ARTICLE": round(float(rng.uniform(0.03, 0.15)), 3),
             }
             for i in ids
-            for art in rng.choice(produits["Article"], 5, replace=False)
+            for art in rng.choice(produits["Article"], 10, replace=False)
         ]
         return pd.DataFrame(rows)
 
@@ -201,15 +201,15 @@ class MockDataLoader(DataLoader):
         produits = self._load_produits()
         rng = np.random.default_rng(SEED + 5)
         ph6 = produits["PH6_CODE"].unique()
-        ids = rng.choice(clients["id_externe"], 200, replace=False)
+        ids = rng.choice(clients["id_externe"], 240, replace=False)
         rows = [
             {
                 "id_externe": int(i),
                 "PH6_CODE": code,
-                "ZD03_PH6": round(float(rng.uniform(0.01, 0.08)), 3),
+                "ZD03_PH6": round(float(rng.uniform(0.02, 0.12)), 3),
             }
             for i in ids
-            for code in rng.choice(ph6, 3, replace=False)
+            for code in rng.choice(ph6, 6, replace=False)
         ]
         return pd.DataFrame(rows)
 
@@ -217,15 +217,15 @@ class MockDataLoader(DataLoader):
         clients = self._load_clients()
         produits = self._load_produits()
         rng = np.random.default_rng(SEED + 6)
-        ids = rng.choice(clients["id_externe"], 60, replace=False)
+        ids = rng.choice(clients["id_externe"], 80, replace=False)
         rows = [
             {
                 "id_externe": int(i),
                 "Article": art,
-                "Dérog": round(float(rng.uniform(0.05, 0.15)), 3),
+                "Dérog": round(float(rng.uniform(0.10, 0.30)), 3),
             }
             for i in ids
-            for art in rng.choice(produits["Article"], 4, replace=False)
+            for art in rng.choice(produits["Article"], 8, replace=False)
         ]
         return pd.DataFrame(rows)
 

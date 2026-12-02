@@ -54,6 +54,51 @@ class PricingEngine:
 
         return df
 
+    def _merge_zd03(self, df: pd.DataFrame) -> pd.DataFrame:
+        """
+        Ajoute les remises ZD03 (article et famille PH6) et la remise ZD03
+        retenue : la remise Article prime sur la remise Famille (PH6).
+        Étape partagée par les grilles et l'analyse des prix (une seule règle).
+        """
+        df = pd.merge(df, self.db.zd03_art, how="left", on=["id_externe", "Article"])
+        df = pd.merge(df, self.db.zd03_ph6, how="left", on=["id_externe", "PH6_CODE"])
+        df["ZD03"] = np.where(
+            df["ZD03_ARTICLE"].notna(), df["ZD03_ARTICLE"], df["ZD03_PH6"]
+        )
+        return df
+
+    def decompose(self, client_ids: Iterable[int]) -> pd.DataFrame:
+        """
+        Décomposition du prix par type de remise, une ligne par client x article,
+        pour l'analyse des prix (consultation). Mêmes règles que calculate_grid :
+
+          prix diffus = prix public x (1 - ZD01) x (1 - ZD03)
+          prix dérog  = prix public x (1 - ZD01) x (1 - Dérog)   (table 73/74)
+
+        Colonnes brutes : taux ZD01, ZD03_ARTICLE, ZD03_PH6, ZD03 (retenu), Dérog.
+        Les valeurs ne sont pas arrondies (l'arrondi au centime est fait dans
+        les grilles éditées).
+        """
+        clients = pd.DataFrame({"id_externe": list(dict.fromkeys(client_ids))})
+        df = clients.merge(self.master_products, how="cross")
+        df = pd.merge(df, self.db.zd01, how="left", on="id_externe")
+        df = self._merge_zd03(df)
+        df = pd.merge(df, self.db.zd03_derog, how="left", on=["id_externe", "Article"])
+
+        df = df[df["Rate"].notna() & (df["Rate"] != 0)]
+        df[["ZD01", "ZD03"]] = df[["ZD01", "ZD03"]].fillna(0)
+        df["Prix diffus"] = df["Rate"] * (1 - df["ZD01"]) * (1 - df["ZD03"])
+        df["Prix dérog"] = np.where(
+            df["Dérog"].notna(), df["Rate"] * (1 - df["ZD01"]) * (1 - df["Dérog"]), np.nan
+        )
+        cols = [
+            "id_externe", "Article", "Libellé Article", "Coloris",
+            "Hiérarchie 1", "Hiérarchie 2", "Hiérarchie 3",
+            "Rate", "ZD01", "ZD03_ARTICLE", "ZD03_PH6", "ZD03", "Dérog",
+            "Prix diffus", "Prix dérog",
+        ]
+        return df.loc[:, [c for c in cols if c in df.columns]].reset_index(drop=True)
+
     def calculate_grid(
         self,
         client_ids: Union[int, Iterable[int]],
@@ -96,17 +141,7 @@ class PricingEngine:
 
         else:
             # --- LOGIQUE STANDARD (DIFFUS) ---
-            df = pd.merge(
-                df, self.db.zd03_art, how="left", on=["id_externe", "Article"]
-            )
-            df = pd.merge(
-                df, self.db.zd03_ph6, how="left", on=["id_externe", "PH6_CODE"]
-            )
-
-            # La remise Article prime sur la remise Famille (PH6)
-            df["ZD03"] = np.where(
-                df["ZD03_ARTICLE"].notna(), df["ZD03_ARTICLE"], df["ZD03_PH6"]
-            )
+            df = self._merge_zd03(df)
 
             # Remplacement des valeurs manquantes par 0
             df[["ZD01", "ZD03", "ZECO"]] = df[["ZD01", "ZD03", "ZECO"]].fillna(0)

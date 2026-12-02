@@ -129,16 +129,13 @@ def test_build_groups_label_and_dedup(cache):
 
 # ------------------------------------------------------------------ API
 @pytest.fixture
-def client(monkeypatch):
-    import app as flask_app
-
+def client(monkeypatch, flask_app):
     started = []
     monkeypatch.setattr(
         flask_app.threading,
         "Thread",
         lambda target, daemon: type("T", (), {"start": lambda self: started.append(target)})(),
     )
-    flask_app.app.config["TESTING"] = True
     with flask_app.app.test_client() as c:
         c.started = started
         yield c

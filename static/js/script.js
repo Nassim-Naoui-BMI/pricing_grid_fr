@@ -1,7 +1,21 @@
 document.addEventListener("DOMContentLoaded", async () => {
 
+    // 0. BOUTONS DU CACHE (actifs même pendant le chargement)
+    document.getElementById('btn-load-cache').addEventListener('click', () => {
+        if (confirm("Recharger toutes les données depuis les fichiers sources ?\nL'application sera indisponible pendant le chargement.")) {
+            DataStatus.reload();
+        }
+    });
+    document.getElementById('btn-clear-cache').addEventListener('click', async () => {
+        if (!confirm('Vider le cache Redis ?\nLes données actuelles restent utilisées ; elles seront relues depuis les fichiers sources au prochain démarrage.')) return;
+        const res = await fetch('/api/clear-cache');
+        alert(res.ok ? 'Cache Redis vidé.' : `Erreur ${res.status} lors du vidage du cache.`);
+    });
+
     // 1. CHARGEMENT DES DONNÉES
+    // On attend la fin de la mise en cache (loader affiché pendant ce temps).
     // (plus de copie dans localStorage : inutile et limité à ~5 Mo par navigateur)
+    await DataStatus.ready();
     const [clients, groupLevels] = await Promise.all([
         getJSON("/customer/catalogue").then(d => d || []),
         getJSON("/api/group-levels").then(d => d || []),
@@ -34,6 +48,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         tableHead: document.querySelector('#clients-table thead'),
         tableBody: document.querySelector('#clients-table tbody'),
     };
+
+    // Recherche textuelle dans chaque filtre
+    ['dr', 'dc', 'dep', 'h1', 'h2', 'h3'].forEach(key => Combobox.enhance(elements[key]));
 
     // État de l'écran
     let filteredClients = [];
