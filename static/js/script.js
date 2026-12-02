@@ -300,20 +300,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     applyFilters(); // Initialisation au démarrage
 
-    // 6. GESTION DU TERMINAL ET DU JOB
-    const terminal = document.getElementById('terminal-sidebar');
-    const terminalContent = document.getElementById('terminal-content');
+    // 6. LANCEMENT DES JOBS (logs dans le terminal, voir terminal.js)
     const btnLaunchJob = document.getElementById('btn-launch-job');
-
-    function logToTerminal(message, type = 'info') {
-        const div = el('div', `[${new Date().toLocaleTimeString()}] ${message}`, `log log-${type}`);
-        terminalContent.appendChild(div);
-        terminalContent.scrollTop = terminalContent.scrollHeight; // Auto-scroll
-    }
-
-    document.getElementById('close-terminal').addEventListener('click', () => {
-        terminal.classList.remove('open');
-    });
 
     function buildPayload() {
         const base = {
@@ -327,7 +315,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         return { ...base, clients_ids: filteredClients.map(c => c.id_externe) };
     }
 
-    btnLaunchJob.addEventListener('click', () => {
+    btnLaunchJob.addEventListener('click', async () => {
         const payload = buildPayload();
         if (payload.clients_ids.length === 0) {
             alert(isConsolidee()
@@ -337,63 +325,48 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         console.log(payload);
 
-        // Ouverture du terminal et préparation de l'UI
-        terminal.classList.add('open');
-        terminalContent.innerHTML = '';
-        btnLaunchJob.disabled = true;   // Empêche le double clic pendant le traitement
-
         const description = isConsolidee()
             ? `${payload.clients_ids.length} grille(s) consolidée(s) par ${currentLevel().label}`
-            : `${payload.clients_ids.length} client(s)`;
-        logToTerminal('Initialisation de la requête...', 'info');
-        logToTerminal(`Génération pour ${description} (Marque: ${payload.marque}, Type: ${payload.type_grille})...`, 'warning');
+            : `${payload.clients_ids.length} grille(s) individuelle(s)`;
 
-        const finish = (evtSource) => {
-            evtSource.close();
-            btnLaunchJob.disabled = false;
-        };
+        // Nouveau job : séparateur dans l'historique (rien n'est effacé)
+        Terminal.section(description);
+        Terminal.open();
+        btnLaunchJob.disabled = true;   // Empêche le double clic pendant le traitement
+        Terminal.log('Initialisation de la requête...', 'info');
+        Terminal.log(`Génération pour ${description} (Marque: ${payload.marque}, Type: ${payload.type_grille})...`, 'warning');
 
-        // 1. On ouvre d'abord le flux de logs, puis on lance le job une fois le flux
-        //    connecté : aucun log émis par le worker au démarrage n'est perdu.
-        const evtSource = new EventSource("/api/progress");
-        let jobStarted = false;
-
-        evtSource.onopen = () => {
-            if (jobStarted) return;   // reconnexion automatique : ne pas relancer le job
-            jobStarted = true;
-
-            fetch('/api/edit-grid', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            }).then(async response => {
-                if (!response.ok) {
-                    const body = await response.json().catch(() => ({}));
-                    logToTerminal(`Erreur serveur HTTP ${response.status} : ${body.message || ''}`, 'error');
-                    finish(evtSource);
+        // Le job n'est lancé qu'une fois le flux de logs connecté
+        await Terminal.follow({
+            onOpen: async stop => {
+                try {
+                    const response = await fetch('/api/edit-grid', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload),
+                    });
+                    if (!response.ok) {
+                        const body = await response.json().catch(() => ({}));
+                        Terminal.log(`Erreur serveur HTTP ${response.status} : ${body.message || ''}`, 'error');
+                        stop();
+                    }
+                } catch (err) {
+                    Terminal.log(`Erreur réseau: ${err.message}`, 'error');
+                    stop();
                 }
-            }).catch(err => {
-                logToTerminal(`Erreur réseau: ${err.message}`, 'error');
-                finish(evtSource);
-            });
-        };
-
-        // 2. Logs en temps réel
-        const LOG_TYPES = { START: 'warning', PROGRESS: 'success', DONE: 'success', WARNING: 'warning', ERROR: 'error' };
-        evtSource.onmessage = function (event) {
-            const logData = JSON.parse(event.data);
-            logToTerminal(`[${logData.step}] ${logData.message}`, LOG_TYPES[logData.step] || 'info');
-
-            // Si le job est terminé (succès ou échec), on ferme la connexion
-            if (logData.step === "DONE" || logData.step === "ERROR") finish(evtSource);
-        };
-
-        evtSource.onerror = function (err) {
-            console.error("Erreur de flux SSE:", err);
-            logToTerminal("Erreur de connexion au flux de logs Redis.", "error");
-            finish(evtSource);
-        };
+            },
+        });
+        btnLaunchJob.disabled = false;
     });
+
+    // Page rechargée pendant un job : on se reconnecte à ses logs
+    const job = await getJSON('/api/job/status');
+    if (job && job.running) {
+        btnLaunchJob.disabled = true;
+        Terminal.log('Reconnexion au job en cours...', 'warning');
+        await Terminal.follow();
+        btnLaunchJob.disabled = false;
+    }
 });
 
 

@@ -3,9 +3,10 @@
    ========================================================================== */
 
 // ----------------------------------------------------------------- navigation
-document.querySelectorAll('.nav-btn').forEach(btn => {
+// Seuls les boutons avec data-target sont des onglets (le bouton Terminal n'en est pas un)
+document.querySelectorAll('.nav-btn[data-target]').forEach(btn => {
     btn.addEventListener('click', () => {
-        document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('.nav-btn[data-target]').forEach(b => b.classList.toggle('active', b === btn));
         document.querySelectorAll('.view-section').forEach(s => s.classList.toggle('active', s.id === btn.dataset.target));
         history.replaceState(null, '', `#${btn.dataset.target}`);
         if (btn.dataset.target === 'consultation') PricingDashboard.show();

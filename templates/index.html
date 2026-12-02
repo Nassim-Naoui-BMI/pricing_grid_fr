@@ -26,10 +26,20 @@
                 <span class="sidebar-text">Consultation de prix</span>
             </button>
         </nav>
-        <button type="button" id="sidebar-toggle" class="sidebar-toggle" aria-controls="sidebar" aria-expanded="true" title="Réduire le menu">
-            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
-            <span class="sidebar-text">Réduire le menu</span>
-        </button>
+        <div class="sidebar-footer">
+            <button type="button" id="terminal-toggle" class="nav-btn terminal-toggle" aria-controls="terminal-sidebar" aria-expanded="false" title="Terminal">
+                <span class="terminal-icon-wrap">
+                    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 9l3 3-3 3M12 15h5"/></svg>
+                    <span class="running-dot" aria-hidden="true"></span>
+                </span>
+                <span class="sidebar-text">Terminal</span>
+                <span id="terminal-badge" class="terminal-badge hidden" aria-live="polite"></span>
+            </button>
+            <button type="button" id="sidebar-toggle" class="sidebar-toggle" aria-controls="sidebar" aria-expanded="true" title="Réduire le menu">
+                <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+                <span class="sidebar-text">Réduire le menu</span>
+            </button>
+        </div>
     </div>
 
     <main class="content">
@@ -232,15 +242,22 @@
         </section>
     </main>
 
-    <!-- TERMINAL SIDEBAR AJOUTÉ ICI -->
-    <aside id="terminal-sidebar" class="terminal-sidebar">
+    <!-- TERMINAL DES JOBS : ouvert / fermé à tout moment, historique conservé -->
+    <aside id="terminal-sidebar" class="terminal-sidebar" aria-label="Terminal des jobs" aria-hidden="true">
         <div class="terminal-header">
-            <span>💻 Terminal Job Runner</span>
-            <button id="close-terminal" class="close-btn">✖</button>
+            <div class="terminal-title">
+                <span>💻 Terminal Job Runner</span>
+                <span id="terminal-status" class="terminal-status">Inactif</span>
+            </div>
+            <div class="terminal-actions">
+                <button type="button" id="clear-terminal" class="terminal-btn" title="Effacer l'historique">Effacer</button>
+                <button type="button" id="close-terminal" class="close-btn" aria-label="Fermer le terminal" title="Fermer (Échap)">✖</button>
+            </div>
         </div>
-        <div id="terminal-content" class="terminal-content">
+        <div id="terminal-content" class="terminal-content" role="log" aria-live="polite">
             <!-- Logs injectés par JS -->
         </div>
+        <p id="terminal-empty" class="terminal-empty">Aucun log pour l'instant. Les logs des jobs d'édition s'afficheront ici.</p>
     </aside>
 
     <!-- LOADER : mise en cache des données -->
@@ -262,6 +279,7 @@
 
     <script src="/static/js/combobox.js"></script>
     <script src="/static/js/cache.js"></script>
+    <script src="/static/js/terminal.js"></script>
     <script src="/static/js/script.js"></script>
     <script src="/static/js/pricing.js"></script>
     <script src="/static/js/layout.js"></script>
