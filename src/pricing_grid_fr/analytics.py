@@ -85,6 +85,24 @@ def _num(value, digits: int = 6):
     return round(value, digits)
 
 
+def _article_label(code, libelle, coloris) -> str:
+    """
+    « code - libellé - coloris ». Le coloris distingue des articles au libellé
+    identique (ex : une même tuile en plusieurs teintes) ; il n'est pas répété
+    s'il figure déjà dans le libellé.
+    """
+    def clean(value):
+        if value is None or (isinstance(value, float) and math.isnan(value)):
+            return ""
+        return str(value).strip()
+
+    libelle, coloris = clean(libelle), clean(coloris)
+    parts = [str(code), libelle]
+    if coloris and coloris.lower() not in libelle.lower():
+        parts.append(coloris)
+    return " - ".join(p for p in parts if p)
+
+
 class PriceAnalytics:
     def __init__(self, data):
         self.facts = self._build_facts(data)
@@ -130,15 +148,19 @@ class PriceAnalytics:
         df["client"] = df["id_externe"].map(pd.Series(client_labels, index=attrs.index))
 
         # Libellé article (calculé sur la table produit, pas ligne à ligne)
-        art = df[["Article", "Libellé Article"]].drop_duplicates("Article")
+        art_cols = [c for c in ["Article", "Libellé Article", "Coloris"] if c in df]
+        art = df[art_cols].drop_duplicates("Article").set_index("Article")
         art_labels = pd.Series(
-            (art["Article"] + " - " + art["Libellé Article"].astype(str)).values,
-            index=art["Article"].values,
+            [
+                _article_label(code, row.get("Libellé Article"), row.get("Coloris"))
+                for code, row in art.iterrows()
+            ],
+            index=art.index,
         )
         df["article"] = df["Article"].map(art_labels)
 
-        # Le libellé est déjà dans "article" : inutile de le garder ligne à ligne
-        df = df.drop(columns=["Libellé Article"])
+        # Libellé et coloris sont dans "article" : inutile de les garder ligne à ligne
+        df = df.drop(columns=[c for c in ["Libellé Article", "Coloris"] if c in df])
 
         # Dimensions en catégories : mémoire réduite, filtres et groupby rapides
         for col in [c for c, _ in DIMENSIONS.values()] + ["Article"]:

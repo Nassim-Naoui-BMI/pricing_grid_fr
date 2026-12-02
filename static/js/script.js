@@ -49,6 +49,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         tableBody: document.querySelector('#clients-table tbody'),
     };
 
+    // Recherche textuelle dans chaque filtre
+    ['dr', 'dc', 'dep', 'h1', 'h2', 'h3'].forEach(key => Combobox.enhance(elements[key]));
+
     // État de l'écran
     let filteredClients = [];
     let currentGroups = [];             // [{key, label, ids, dr}]

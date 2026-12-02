@@ -207,3 +207,27 @@ tr.group-excluded td.col-check { text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
 
 .inline-loader { display: flex; align-items: center; gap: 0.75rem; background: #eff6ff; border: 1px solid #bfdbfe; color: var(--primary); border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 1.5rem; font-size: 0.9rem; }
+
+/* --- Combobox : filtre avec recherche textuelle --- */
+.combo { position: relative; width: 100%; }
+.combo-native { display: none !important; }
+.combo-input {
+    padding-right: 2.6rem !important; text-overflow: ellipsis;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 0.85rem center;
+}
+.combo-input::placeholder { color: var(--text-main); opacity: 1; }
+.combo-input:focus::placeholder { color: var(--text-muted); }
+.combo.has-value .combo-input { background-image: none; border-color: #93c5fd; background-color: #f8fbff; }
+.combo-clear { position: absolute; right: 0.4rem; top: 50%; transform: translateY(-50%); width: 1.8rem; height: 1.8rem; border: none; border-radius: 50%; background: transparent; color: var(--text-muted); font-size: 1.2rem; line-height: 1; cursor: pointer; }
+.combo-clear:hover { background: #e5e7eb; color: var(--text-main); }
+.combo-list {
+    position: absolute; z-index: 60; top: calc(100% + 4px); left: 0; min-width: 100%; width: max-content; max-width: min(560px, 90vw);
+    max-height: 300px; overflow-y: auto; list-style: none; background: #fff;
+    border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12); padding: 0.25rem;
+}
+.combo-list li { padding: 0.5rem 0.65rem; border-radius: 5px; font-size: 0.9rem; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.combo-list li.active { background: #eff6ff; color: var(--primary); }
+.combo-list li[aria-selected="true"] { font-weight: 600; }
+.combo-list li.combo-all { color: var(--text-muted); border-bottom: 1px solid var(--border); border-radius: 5px 5px 0 0; }
+.combo-list li.combo-note { color: var(--text-muted); font-style: italic; cursor: default; font-size: 0.8rem; }

@@ -440,6 +440,8 @@ const PricingDashboard = (() => {
 
     // ------------------------------------------------------------- init
     async function init() {
+        // Recherche textuelle dans chaque filtre
+        document.querySelectorAll('#consultation [data-filter]').forEach(sel => Combobox.enhance(sel));
         await DataStatus.ready();
         // Premier affichage : la table d'analyse est construite côté serveur
         $('pricing-loader').classList.remove('hidden');

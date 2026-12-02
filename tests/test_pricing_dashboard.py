@@ -119,3 +119,13 @@ def test_api_meta(client):
     meta = client.get("/api/pricing/meta").json
     assert [d["key"] for d in meta["dimensions"]][:3] == ["h1", "h2", "h3"]
     assert len(meta["components"]) == 4
+
+
+def test_article_label_includes_coloris(analytics):
+    from src.pricing_grid_fr.analytics import _article_label
+
+    assert _article_label("100", "Tuile Romane", "Rouge") == "100 - Tuile Romane - Rouge"
+    assert _article_label("100", "Tuile Romane Rouge", "Rouge") == "100 - Tuile Romane Rouge"
+    assert _article_label("100", "Tuile Romane", float("nan")) == "100 - Tuile Romane"
+    labels = analytics.dashboard({})["options"]["article"]
+    assert any(label.endswith(" - Ardoise") for label in labels)

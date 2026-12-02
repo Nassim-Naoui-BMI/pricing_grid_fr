@@ -92,7 +92,7 @@ class PricingEngine:
             df["Dérog"].notna(), df["Rate"] * (1 - df["ZD01"]) * (1 - df["Dérog"]), np.nan
         )
         cols = [
-            "id_externe", "Article", "Libellé Article",
+            "id_externe", "Article", "Libellé Article", "Coloris",
             "Hiérarchie 1", "Hiérarchie 2", "Hiérarchie 3",
             "Rate", "ZD01", "ZD03_ARTICLE", "ZD03_PH6", "ZD03", "Dérog",
             "Prix diffus", "Prix dérog",
