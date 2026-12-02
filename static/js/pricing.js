@@ -1,23 +1,7 @@
 /* ==========================================================================
-   Navigation entre les vues + tableau de bord « Consultation de prix »
+   Tableau de bord « Consultation de prix »
+   (navigation et sidebar : voir layout.js)
    ========================================================================== */
-
-// ----------------------------------------------------------------- navigation
-document.querySelectorAll('.nav-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-        document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b === btn));
-        document.querySelectorAll('.view-section').forEach(s => s.classList.toggle('active', s.id === btn.dataset.target));
-        history.replaceState(null, '', `#${btn.dataset.target}`);
-        if (btn.dataset.target === 'consultation') PricingDashboard.show();
-    });
-});
-
-// Ouverture directe d'une vue par l'URL (ex : /#consultation)
-window.addEventListener('DOMContentLoaded', () => {
-    const target = location.hash.slice(1);
-    const btn = target && document.querySelector(`.nav-btn[data-target="${CSS.escape(target)}"]`);
-    if (btn) btn.click();
-});
 
 const PricingDashboard = (() => {
     // Palette validée (validate_palette.js : adjacent + 3 premières en all-pairs)
