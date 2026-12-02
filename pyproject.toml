@@ -20,6 +20,10 @@ dependencies = [
 packages = [{include = "pricing_grid_fr", from = "src"}]
 
 
+[tool.poetry.group.dev.dependencies]
+pytest = "^9.2.0"
+fakeredis = "^2.41.0"
+
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"

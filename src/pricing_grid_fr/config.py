@@ -5,8 +5,24 @@ import os
 load_dotenv()
 print(".env loaded")
 
+# --- MODE MOCK ---
+# MOCK_MODE=1 : données synthétiques + Redis en mémoire (fakeredis) + Drive local.
+# Permet de développer/tester sans accès aux fichiers SAP, au Drive ni à Redis.
+MOCK_MODE = os.getenv("MOCK_MODE", "0").strip().lower() in ("1", "true", "yes")
+
+# --- REDIS ---
+REDIS_HOST = os.getenv("REDIS_HOST", "localhost")
+REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
+
 # --- CHEMINS DE BASE ---
-BASE_DIR = Path(os.getenv("G_DRIVE"))
+_g_drive = os.getenv("G_DRIVE")
+if MOCK_MODE and (not _g_drive or _g_drive == "G_DRIVE_PATH"):
+    _g_drive = str(Path(__file__).resolve().parents[2] / "_mock_drive")
+if not _g_drive:
+    raise RuntimeError(
+        "Variable d'environnement G_DRIVE absente (ou lancer avec MOCK_MODE=1)."
+    )
+BASE_DIR = Path(_g_drive)
 
 # --- CONSTANTE TEMPORELLE ---
 ANNEE = 2026
@@ -23,6 +39,10 @@ DIR_SAP = BASE_DIR_PRICING / "01 - Extractions SAP"
 DIR_SAP_CURRENT = DIR_SAP / f"{ANNEE}"
 DIR_STAGGING = BASE_DIR_PRICING / "02 - Stagging"
 DIR_STOCKAGE = BASE_DIR_PRICING / "03 - Dépôt des grilles" / "01 - Grilles Monier"
+
+# --- DOSSIERS DES GRILLES CONSOLIDÉES ---
+DIR_NAME_NATIONAL = "Grilles Nationales"
+DIR_NAME_REGIONAL = "Grilles Régionales"
 
 # --- NOMS DES FICHIERS ---
 FILES = {
@@ -51,3 +71,35 @@ ARTICLES_GENOISES = [
     "10036576",
 ]
 ARTICLE_CARTON = "20012666"
+
+# --- NIVEAUX DE REGROUPEMENT (GRILLES CONSOLIDÉES) ---
+# clé envoyée par l'UI -> colonne de la BDD client + libellé + destination
+#   destination "national" : <DIR_STOCKAGE>/Grilles Nationales
+#   destination "regional" : <DIR_STOCKAGE>/Grilles Régionales
+#   destination "dr"       : racine du dossier DR
+#   destination "dc"       : racine du dossier DC
+GROUP_LEVELS = {
+    "h1": {
+        "column": "cust_sales_level_1",
+        "label": "Hiérarchie Niv 1",
+        "destination": "national",
+    },
+    "h2": {
+        "column": "cust_sales_level_2",
+        "label": "Hiérarchie Niv 2",
+        "destination": "regional",
+        # niveaux parents : un même nom sous deux parents = deux groupes distincts
+        "parents": ["cust_sales_level_1"],
+    },
+    "h3": {
+        "column": "cust_sales_level_3",
+        "label": "Hiérarchie Niv 3",
+        "destination": "regional",
+        "parents": ["cust_sales_level_1", "cust_sales_level_2"],
+    },
+    "dr": {"column": "dr", "label": "Directeur Régional (DR)", "destination": "dr"},
+    "dc": {"column": "dc", "label": "Délégué Commercial (DC)", "destination": "dc"},
+}
+
+# Limite de lignes d'une feuille Excel
+EXCEL_MAX_ROWS = 1_048_576

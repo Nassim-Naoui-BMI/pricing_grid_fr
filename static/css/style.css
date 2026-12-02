@@ -110,3 +110,12 @@ tbody tr:hover { background-color: #f3f4f6; }
 .log-success { color: #10b981; }
 .log-error { color: #ef4444; }
 .log-warning { color: #f59e0b; }
+/* --- Grilles consolidées --- */
+.hidden { display: none !important; }
+.info-note { font-size: 0.875rem; color: var(--text-muted); background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 0.75rem 1rem; }
+.info-note strong { color: var(--primary); }
+.mock-badge { display: inline-block; margin-bottom: 0.5rem; padding: 0.2rem 0.6rem; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.03em; }
+.col-check { width: 2.5rem; text-align: center; }
+tr.group-excluded td { color: var(--text-muted); text-decoration: line-through; }
+tr.group-excluded td.col-check { text-decoration: none; }
+.btn-primary:disabled { background: #93c5fd; cursor: not-allowed; }

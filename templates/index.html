@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Générateur de Grilles Tarifaires</title>
-    <link rel="stylesheet" href="../static/css/style.css">
+    <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
     <div class="sidebar">
@@ -26,6 +26,7 @@
         <!-- VUE : ÉDITION DE GRILLE -->
         <section id="edition" class="view-section active">
             <header>
+                {% if mock_mode %}<span class="mock-badge">MODE MOCK : données fictives</span>{% endif %}
                 <h1>Édition de grille tarifaire</h1>
                 <p>Configurez les paramètres et filtres avant de lancer le job d'édition.</p>
             </header>
@@ -47,7 +48,16 @@
                             <option value="consolidee">Grille Consolidée (Multiclients)</option>
                         </select>
                     </div>
+                    <div class="input-group hidden" id="niveau-group">
+                        <label for="niveau">Regroupement</label>
+                        <select id="niveau"></select>
+                    </div>
                 </div>
+                <p id="consolidee-info" class="info-note hidden">
+                    Une grille par groupe : chaque valeur du niveau choisi parmi les clients filtrés
+                    forme un groupe (une ligne par agence &times; article). Les grilles dérogatoires
+                    ne sont pas éditées. Dossier de dépôt : <strong id="destination-label"></strong>.
+                </p>
             </div>
 
             <div class="card filters-card">
@@ -90,16 +100,11 @@
 
             <!-- TABLEAU DES CLIENTS SÉLECTIONNÉS AJOUTÉ ICI -->
             <div class="card selected-clients-card">
-                <h3>Clients correspondants (<span id="client-count">0</span>)</h3>
+                <h3 id="table-title">Clients correspondants (<span id="client-count">0</span>)</h3>
                 <div class="table-responsive">
                     <table id="clients-table">
                         <thead>
-                            <tr>
-                                <th>ID Externe</th>
-                                <th>Nom Client</th>
-                                <th>Dép.</th>
-                                <th>DC</th>
-                            </tr>
+                            <!-- Rempli par JavaScript selon le type de grille -->
                         </thead>
                         <tbody>
                             <!-- Rempli par JavaScript -->
@@ -137,6 +142,6 @@
         </div>
     </aside>
 
-    <script src="../static/js/script.js"></script>
+    <script src="/static/js/script.js"></script>
 </body>
 </html>

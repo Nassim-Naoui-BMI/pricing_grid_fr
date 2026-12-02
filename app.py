@@ -1,113 +1,113 @@
 from flask import Flask, render_template, Response, jsonify, request
 import pickle
-import redis
 import threading
+from src.pricing_grid_fr import config
 from src.pricing_grid_fr.data_loader import DataLoader
 from src.pricing_grid_fr.notifier import ProgressNotifier
 from src.pricing_grid_fr.orchestrator import GridOrchestrator
+from src.pricing_grid_fr.redis_client import get_redis
 
 app = Flask(__name__)
 
 
 # On laisse Redis renvoyer des bytes bruts pour que pickle.loads fonctionne.
-r = redis.Redis(host="localhost", port=6379, db=0)
+r = get_redis(decode_responses=False)
 
 # --------------------- DATA LOADER REDIS ---------------------
+
+# Clé Redis -> méthode du DataLoader
+CACHE_SOURCES = {
+    "clients": "_load_clients",
+    "produits": "_load_produits",
+    "zpr0": "_load_zpr0",
+    "zd01": "_load_zd01",
+    "zd03_art": "_load_zd03_art",
+    "zd03_ph6": "_load_zd03_ph6",
+    "zd03_derog": "_load_zd03_derog",
+    "zeco": "_load_zeco",
+}
+CACHE_KEYS = list(CACHE_SOURCES) + ["dic_produits"]
+
+
+def make_loader() -> DataLoader:
+    if config.MOCK_MODE:
+        from src.pricing_grid_fr.mock_data import MockDataLoader
+
+        print("🧪 MOCK_MODE actif : données synthétiques.")
+        return MockDataLoader()
+    return DataLoader()
 
 
 class RedisCache:
     def __init__(self):
         self.load_all()
 
-    def _cache_set(self, key, data, ttl=86400):
-        """Sérialise et stocke dans Redis avec une expiration (ici 24h)"""
-        r.setex(key, ttl, pickle.dumps(data))
-
-    def _cache_get(self, key):
-        """Récupère et désérialise depuis Redis"""
-        data = r.get(key)
-        if data:
-            return pickle.loads(data)
-        return None
-
     def clear_cache(self):
         """Supprime uniquement les clés de données chargées en cache."""
-        keys_to_delete = [
-            "clients",
-            "produits",
-            "dic_produits",
-            "zpr0",
-            "zd01",
-            "zd03_art",
-            "zd03_ph6",
-            "zd03_derog",
-            "zeco",
-        ]
-        r.delete(*keys_to_delete)
+        r.delete(*CACHE_KEYS)
         print("🧹 Cache des données tarifaires vidé avec succès.")
 
     def load_all(self):
-        if r.exists("clients"):
+        # Un seul aller-retour Redis pour toutes les clés (au lieu de 9 GET)
+        cached = r.mget(CACHE_KEYS)
+        if all(cached):
             print("⚡ Chargement des données depuis le cache Redis...")
-            self.clients = self._cache_get("clients")
-            self.produits = self._cache_get("produits")
-            self.dic_produits = self._cache_get("dic_produits")
-
-            self.zpr0 = self._cache_get("zpr0")
-            self.zd01 = self._cache_get("zd01")
-            self.zd03_art = self._cache_get("zd03_art")
-            self.zd03_ph6 = self._cache_get("zd03_ph6")
-            self.zd03_derog = self._cache_get("zd03_derog")
-            self.zeco = self._cache_get("zeco")
+            for key, raw in zip(CACHE_KEYS, cached):
+                setattr(self, key, pickle.loads(raw))
             print("✅ Chargement depuis Redis terminé.")
+            return
 
-        else:
-            print("⏳ Cache vide. Chargement depuis les fichiers sources...")
+        print("⏳ Cache vide. Chargement depuis les fichiers sources...")
+        loader = make_loader()
+        for key, method in CACHE_SOURCES.items():
+            setattr(self, key, getattr(loader, method)())
+        self.dic_produits = loader._build_product_dic(self.produits)
 
-            loader = DataLoader()
-
-            self.clients = loader._load_clients()
-            self.produits = loader._load_produits()
-            self.dic_produits = loader._build_product_dic(self.produits)
-
-            self.zpr0 = loader._load_zpr0()
-            self.zd01 = loader._load_zd01()
-            self.zd03_art = loader._load_zd03_art()
-            self.zd03_ph6 = loader._load_zd03_ph6()
-            self.zd03_derog = loader._load_zd03_derog()
-            self.zeco = loader._load_zeco()
-
-            print("💾 Sauvegarde des données dans Redis pour les prochains appels...")
-            self._cache_set("clients", self.clients)
-            self._cache_set("produits", self.produits)
-            self._cache_set("dic_produits", self.dic_produits)
-            self._cache_set("zpr0", self.zpr0)
-            self._cache_set("zd01", self.zd01)
-            self._cache_set("zd03_art", self.zd03_art)
-            self._cache_set("zd03_ph6", self.zd03_ph6)
-            self._cache_set("zd03_derog", self.zd03_derog)
-            self._cache_set("zeco", self.zeco)
-
-            print("✅ Chargement et mise en cache terminés.")
+        print("💾 Sauvegarde des données dans Redis pour les prochains appels...")
+        pipe = r.pipeline()
+        for key in CACHE_KEYS:
+            pipe.set(key, pickle.dumps(getattr(self, key)), ex=86400)  # 24h
+        pipe.execute()
+        print("✅ Chargement et mise en cache terminés.")
 
 
 # Instanciation au lancement du serveur
 redis_cache = RedisCache()
 
+# Un seul job à la fois : les logs passent par un channel Redis unique, deux jobs
+# simultanés mélangeraient leurs logs et le premier "DONE" fermerait les deux flux.
+job_lock = threading.Lock()
+
 
 # --------------------- ROUTES --------------------------------
 @app.route("/")
 def home():
-    return render_template("index.html")
+    return render_template("index.html", mock_mode=config.MOCK_MODE)
 
 
 @app.route("/customer/catalogue", methods=["GET"])
 def get_customer_catalogue():
-    loader = DataLoader()
-    catalogue = loader._generate_customer_catalogue(
+    catalogue = DataLoader()._generate_customer_catalogue(
         redis_cache.clients, redis_cache.zd01
     )
-    return catalogue, 200
+    return Response(catalogue, status=200, mimetype="application/json")
+
+
+@app.route("/api/group-levels", methods=["GET"])
+def get_group_levels():
+    """Niveaux de regroupement disponibles pour les grilles consolidées."""
+    return jsonify(
+        [
+            {
+                "key": key,
+                "column": lvl["column"],
+                "label": lvl["label"],
+                "destination": lvl["destination"],
+                "parents": lvl.get("parents", []),
+            }
+            for key, lvl in config.GROUP_LEVELS.items()
+        ]
+    )
 
 
 @app.route("/api/progress")
@@ -124,39 +124,92 @@ def clear_redis_cache():
     return jsonify({"status": "cache clear"}), 200
 
 
+def _error(message: str, status: int = 400):
+    return jsonify({"status": "error", "message": message}), status
+
+
+def _parse_individual(clients_ids):
+    """[id, id, ...] -> liste d'int dédoublonnée."""
+    if not isinstance(clients_ids, list) or not clients_ids:
+        raise ValueError("Aucun client sélectionné")
+    if any(isinstance(i, list) for i in clients_ids):
+        raise ValueError("Grille individuelle : liste d'IDs attendue, pas de groupes")
+    return list(dict.fromkeys(int(i) for i in clients_ids))
+
+
+def _parse_consolidated(clients_ids):
+    """[[id, ...], [id, ...]] -> liste de groupes non vides (int)."""
+    if not isinstance(clients_ids, list) or not clients_ids:
+        raise ValueError("Aucun groupe sélectionné")
+    if not all(isinstance(g, list) for g in clients_ids):
+        raise ValueError("Grille consolidée : liste de groupes attendue [[...], [...]]")
+    groups = [[int(i) for i in g] for g in clients_ids]
+    groups = [g for g in groups if g]
+    if not groups:
+        raise ValueError("Tous les groupes sélectionnés sont vides")
+    return groups
+
+
 @app.route("/api/edit-grid", methods=["POST"])
 def edit_grid():
-    data = request.json
+    data = request.get_json(silent=True) or {}
 
     # On extrait les arguments
     marque = data.get("marque")
     type_grille = data.get("type_grille")
+    niveau = data.get("niveau")
     clients_ids = data.get("clients_ids", [])
 
-    if not clients_ids:
-        return jsonify({"status": "error", "message": "Aucun client sélectionné"}), 400
-
-    # Sécurisation de la conversion en int (au cas où un ID serait mal formaté)
+    # Validation + conversion en int (au cas où un ID serait mal formaté)
     try:
-        clean_ids = [int(client_id) for client_id in clients_ids]
-    except ValueError:
-        return (
-            jsonify({"status": "error", "message": "Format d'ID client invalide"}),
-            400,
-        )
+        if type_grille == "individuelle":
+            payload = _parse_individual(clients_ids)
+        elif type_grille == "consolidee":
+            if niveau not in config.GROUP_LEVELS:
+                return _error(
+                    f"Niveau de regroupement invalide : {niveau!r} "
+                    f"(attendu : {', '.join(config.GROUP_LEVELS)})"
+                )
+            payload = _parse_consolidated(clients_ids)
+        else:
+            return _error(f"Type de grille inconnu : {type_grille!r}")
+    except (TypeError, ValueError) as e:
+        message = str(e)
+        if "invalid literal" in message or "int()" in message:
+            message = "Format d'ID client invalide"
+        return _error(message)
+
+    if not job_lock.acquire(blocking=False):
+        return _error("Un job d'édition est déjà en cours, réessayez plus tard.", 409)
 
     # Fonction encapsulée qui sera exécutée en arrière-plan
     def background_task():
-        runner = GridOrchestrator(redis_cache=redis_cache)
-        if type_grille == "individuelle":
-            runner.process_batch(client_ids=clean_ids)
+        try:
+            runner = GridOrchestrator(redis_cache=redis_cache)
+            if type_grille == "individuelle":
+                runner.process_batch(client_ids=payload)
+            else:
+                runner.process_consolidated_batch(level=niveau, groups_ids=payload)
+        except Exception as e:  # erreur hors retry (init, etc.) -> on prévient l'UI
+            print(f"Erreur fatale du job : {e}")
+            ProgressNotifier().send_log(step="ERROR", message=f"Erreur fatale : {e}")
+        finally:
+            job_lock.release()
 
     # Lancement du worker dans un thread séparé
-    thread = threading.Thread(target=background_task)
+    thread = threading.Thread(target=background_task, daemon=True)
     thread.start()
 
-    # Flask répond immédiatement : le navigateur peut lancer sa connexion SSE !
-    return jsonify({"status": "success", "message": "Worker lancé en arrière-plan"})
+    # Flask répond immédiatement : le navigateur a déjà sa connexion SSE ouverte
+    return jsonify(
+        {
+            "status": "success",
+            "message": "Worker lancé en arrière-plan",
+            "marque": marque,
+            "type_grille": type_grille,
+            "nb_elements": len(payload),
+        }
+    )
 
 
 if __name__ == "__main__":
