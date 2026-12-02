@@ -121,12 +121,95 @@
         </section>
 
         <!-- VUE : CONSULTATION DE PRIX -->
-        <section id="consultation" class="view-section">
+        <section id="consultation" class="view-section pricing-dash">
             <header>
+                {% if mock_mode %}<span class="mock-badge">MODE MOCK : données fictives</span>{% endif %}
                 <h1>Consultation de prix</h1>
+                <p>Décomposition du prix public en remises (ZD01, ZD03 famille, ZD03 article, dérogations), du global jusqu'au client et à l'article.</p>
             </header>
-            <div class="card">
-                <p><em>En construction...</em></p>
+
+            <!-- Filtres : une seule zone, elle s'applique à tout le tableau de bord -->
+            <div class="card pricing-filters">
+                <div class="pricing-filter-row">
+                    <span class="filter-row-label">Produit</span>
+                    <div class="input-group"><label for="pf-h1">Famille (H1)</label><select id="pf-h1" data-filter="h1"></select></div>
+                    <div class="input-group"><label for="pf-h2">Sous-famille (H2)</label><select id="pf-h2" data-filter="h2"></select></div>
+                    <div class="input-group"><label for="pf-h3">Profil (H3)</label><select id="pf-h3" data-filter="h3"></select></div>
+                    <div class="input-group wide"><label for="pf-article">Article</label><select id="pf-article" data-filter="article"></select></div>
+                </div>
+                <div class="pricing-filter-row">
+                    <span class="filter-row-label">Client</span>
+                    <div class="input-group"><label for="pf-dr">DR</label><select id="pf-dr" data-filter="dr"></select></div>
+                    <div class="input-group"><label for="pf-dc">DC</label><select id="pf-dc" data-filter="dc"></select></div>
+                    <div class="input-group"><label for="pf-ch1">Hiérarchie Niv 1</label><select id="pf-ch1" data-filter="ch1"></select></div>
+                    <div class="input-group"><label for="pf-ch2">Hiérarchie Niv 2</label><select id="pf-ch2" data-filter="ch2"></select></div>
+                    <div class="input-group"><label for="pf-ch3">Hiérarchie Niv 3</label><select id="pf-ch3" data-filter="ch3"></select></div>
+                    <div class="input-group wide"><label for="pf-client">Client</label><select id="pf-client" data-filter="client"></select></div>
+                </div>
+                <div class="pricing-toolbar">
+                    <div class="input-group"><label for="pt-granularity">Granularité</label><select id="pt-granularity"></select></div>
+                    <div class="input-group"><label for="pt-scatter">Points du nuage</label><select id="pt-scatter"></select></div>
+                    <div class="input-group">
+                        <span class="label">Unité du bridge</span>
+                        <div class="segmented" role="group" aria-label="Unité du bridge">
+                            <button type="button" data-unit="pct" class="active">% du prix public</button>
+                            <button type="button" data-unit="eur">€ moyen / ligne</button>
+                        </div>
+                    </div>
+                    <label class="checkbox"><input type="checkbox" id="pt-derog" checked> Inclure les dérogations (73/74)</label>
+                    <div class="toolbar-actions">
+                        <button type="button" id="pt-reset" class="btn-ghost">Réinitialiser</button>
+                        <a id="pt-export" class="btn-ghost" href="#">Exporter le détail (CSV)</a>
+                    </div>
+                </div>
+            </div>
+
+            <div id="pricing-body" class="pricing-body">
+                <div id="pricing-empty" class="card hidden"><p>Aucune ligne de prix pour cette sélection.</p></div>
+
+                <div id="kpi-row" class="kpi-row" aria-live="polite"></div>
+
+                <div class="dash-grid">
+                    <div class="card chart-card" data-chart="bridge">
+                        <div class="chart-head">
+                            <div><h3>Bridge prix public → prix net</h3><p class="chart-sub" id="sub-bridge"></p></div>
+                            <button type="button" class="btn-ghost small" data-toggle-table>Tableau</button>
+                        </div>
+                        <div class="chart" id="chart-bridge"></div>
+                        <div class="chart-table hidden" id="table-bridge"></div>
+                    </div>
+                    <div class="card chart-card" data-chart="breakdown">
+                        <div class="chart-head">
+                            <div><h3>Remise moyenne par type</h3><p class="chart-sub" id="sub-breakdown"></p></div>
+                            <button type="button" class="btn-ghost small" data-toggle-table>Tableau</button>
+                        </div>
+                        <div class="chart" id="chart-breakdown"></div>
+                        <div class="chart-table hidden" id="table-breakdown"></div>
+                    </div>
+                    <div class="card chart-card" data-chart="box">
+                        <div class="chart-head">
+                            <div><h3>Dispersion de la remise totale</h3><p class="chart-sub" id="sub-box"></p></div>
+                            <button type="button" class="btn-ghost small" data-toggle-table>Tableau</button>
+                        </div>
+                        <div class="chart" id="chart-box"></div>
+                        <div class="chart-table hidden" id="table-box"></div>
+                    </div>
+                    <div class="card chart-card" data-chart="scatter">
+                        <div class="chart-head">
+                            <div><h3>Nuage de points</h3><p class="chart-sub" id="sub-scatter"></p></div>
+                            <button type="button" class="btn-ghost small" data-toggle-table>Tableau</button>
+                        </div>
+                        <div class="chart" id="chart-scatter"></div>
+                        <div class="chart-table hidden" id="table-scatter"></div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="chart-head">
+                        <div><h3>Détail des prix</h3><p class="chart-sub" id="sub-detail"></p></div>
+                    </div>
+                    <div class="table-responsive detail-table" id="table-detail"></div>
+                </div>
             </div>
         </section>
     </main>
@@ -143,5 +226,6 @@
     </aside>
 
     <script src="/static/js/script.js"></script>
+    <script src="/static/js/pricing.js"></script>
 </body>
 </html>

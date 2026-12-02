@@ -2,6 +2,7 @@ from flask import Flask, render_template, Response, jsonify, request
 import pickle
 import threading
 from src.pricing_grid_fr import config
+from src.pricing_grid_fr.analytics import DIMENSIONS, get_analytics
 from src.pricing_grid_fr.data_loader import DataLoader
 from src.pricing_grid_fr.notifier import ProgressNotifier
 from src.pricing_grid_fr.orchestrator import GridOrchestrator
@@ -122,6 +123,50 @@ def clear_redis_cache():
     redis_cache.clear_cache()
 
     return jsonify({"status": "cache clear"}), 200
+
+
+# --------------------- CONSULTATION DE PRIX ------------------
+
+
+def _pricing_params():
+    """Filtres et options du tableau de bord, lus dans la query string."""
+    args = request.args
+    filters = {key: args.get(key, "") for key in DIMENSIONS if args.get(key)}
+    include_derog = args.get("derog", "1") not in ("0", "false", "non")
+    return filters, include_derog
+
+
+@app.route("/api/pricing/meta", methods=["GET"])
+def pricing_meta():
+    return jsonify(get_analytics(redis_cache).meta())
+
+
+@app.route("/api/pricing/dashboard", methods=["GET"])
+def pricing_dashboard():
+    filters, include_derog = _pricing_params()
+    try:
+        data = get_analytics(redis_cache).dashboard(
+            filters,
+            granularity=request.args.get("granularity", "h1"),
+            scatter_level=request.args.get("scatter", "client"),
+            include_derog=include_derog,
+            table_sort=request.args.get("sort", "remise"),
+            table_desc=request.args.get("desc", "1") != "0",
+        )
+    except ValueError as e:
+        return _error(str(e))
+    return jsonify(data)
+
+
+@app.route("/api/pricing/export.csv", methods=["GET"])
+def pricing_export():
+    filters, include_derog = _pricing_params()
+    csv = get_analytics(redis_cache).export_csv(filters, include_derog)
+    return Response(
+        "\ufeff" + csv,  # BOM : accents corrects à l'ouverture dans Excel
+        mimetype="text/csv; charset=utf-8",
+        headers={"Content-Disposition": "attachment; filename=consultation_prix.csv"},
+    )
 
 
 def _error(message: str, status: int = 400):

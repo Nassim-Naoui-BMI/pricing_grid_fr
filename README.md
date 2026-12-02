@@ -40,3 +40,25 @@ Niveaux de regroupement (`niveau`) et dossier de dépôt :
 | `h2`, `h3` | Hiérarchie Niv 2 / 3 | `Grilles Régionales` |
 | `dr` | Directeur Régional | racine du dossier DR |
 | `dc` | Délégué Commercial | racine du dossier DC |
+
+## Consultation de prix (tableau de bord)
+
+Onglet « Consultation de prix » (lien direct : `/#consultation`, les filtres sont repris dans l'URL).
+
+- **Décomposition du prix** (en part du prix public, remises en cascade) : remise de base ZD01,
+  remise famille ZD03 PH6, remise article ZD03 article, effet des dérogations 73/74
+  (case à cocher). La somme des contributions est exactement la remise totale.
+- **Filtres interconnectés** : produit (H1, H2, H3, article) et client (DR, DC, hiérarchie Niv 1-3, client).
+- **Granularité** de la décomposition et du box plot : H1, H2, H3, article, DR, DC, hiérarchie client, client.
+  Au-delà de 24 groupes, les graphiques montrent les 12 plus et les 12 moins remisés ; la vue tableau les liste tous.
+- Bridge (% ou € moyen par ligne), remise moyenne par type, dispersion (box plot), nuage de points
+  (par client : ZD01 vs remise totale ; par article : prix public vs remise), détail trié, export CSV.
+- Chaque graphique a une vue tableau (bouton « Tableau »).
+
+Les moyennes sont des moyennes simples par ligne client × article : les volumes de vente ne sont
+pas dans les données, aucune pondération n'est appliquée.
+
+API : `GET /api/pricing/meta`, `GET /api/pricing/dashboard?<filtres>&granularity=&scatter=&derog=&sort=&desc=`,
+`GET /api/pricing/export.csv?<filtres>&derog=`. Filtres : `h1 h2 h3 article dr dc ch1 ch2 ch3 client`.
+
+Plotly (MIT) est embarqué dans `static/vendor/` : aucun accès à un CDN n'est nécessaire.

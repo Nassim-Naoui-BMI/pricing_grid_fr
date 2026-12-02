@@ -119,3 +119,58 @@ tbody tr:hover { background-color: #f3f4f6; }
 tr.group-excluded td { color: var(--text-muted); text-decoration: line-through; }
 tr.group-excluded td.col-check { text-decoration: none; }
 .btn-primary:disabled { background: #93c5fd; cursor: not-allowed; }
+
+/* --- Consultation de prix --- */
+.pricing-dash {
+    --surface: #ffffff;
+    --ink: #191919;
+    --ink-2: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+}
+.pricing-filters .pricing-filter-row { display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap; }
+.pricing-filters .pricing-filter-row .input-group { min-width: 140px; margin-bottom: 0.75rem; }
+.pricing-filters .pricing-filter-row .input-group.wide { flex: 2; min-width: 220px; }
+.filter-row-label { width: 70px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); padding-bottom: 1.6rem; }
+.pricing-toolbar { display: flex; gap: 1.5rem; align-items: flex-end; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 1rem; }
+.pricing-toolbar .input-group { flex: 0 0 auto; min-width: 180px; margin-bottom: 0; }
+.pricing-toolbar .label { font-size: 0.875rem; font-weight: 600; margin-bottom: 0.5rem; }
+.toolbar-actions { margin-left: auto; display: flex; gap: 0.5rem; }
+.checkbox { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; padding-bottom: 0.7rem; cursor: pointer; }
+
+.segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.segmented button { background: #fff; border: none; padding: 0.65rem 0.9rem; font-size: 0.85rem; cursor: pointer; color: var(--text-muted); }
+.segmented button + button { border-left: 1px solid var(--border); }
+.segmented button.active { background: #eff6ff; color: var(--primary); font-weight: 600; }
+
+.btn-ghost { display: inline-block; background: #fff; border: 1px solid var(--border); color: var(--text-main); padding: 0.65rem 1rem; border-radius: 6px; font-size: 0.85rem; cursor: pointer; text-decoration: none; }
+.btn-ghost:hover { background: #f3f4f6; }
+.btn-ghost.small { padding: 0.35rem 0.7rem; font-size: 0.8rem; }
+.btn-ghost[aria-pressed="true"] { background: #eff6ff; border-color: #bfdbfe; color: var(--primary); }
+
+.pricing-body { transition: opacity 0.15s; }
+.pricing-body.loading { opacity: 0.5; pointer-events: none; }
+
+.kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+.kpi { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.25rem; }
+.kpi .kpi-label { font-size: 0.8rem; color: var(--text-muted); }
+.kpi .kpi-value { font-size: 1.6rem; font-weight: 600; margin-top: 0.25rem; }
+.kpi .kpi-sub { font-size: 0.75rem; color: var(--text-muted); margin-top: 0.2rem; }
+.kpi.hero { grid-column: span 2; min-width: 260px; }
+.kpi.hero .kpi-value { font-size: 3rem; line-height: 1.1; }
+
+.dash-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+@media (max-width: 1300px) { .dash-grid { grid-template-columns: 1fr; } }
+.chart-card { margin-bottom: 0; min-width: 0; }
+.chart-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; margin-bottom: 0.75rem; }
+.chart-head h3 { border: none; padding: 0; margin: 0; }
+.chart-sub { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem; }
+.chart { width: 100%; min-height: 380px; }
+.chart-table { max-height: 420px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; }
+.chart-table table td, .detail-table td { font-variant-numeric: tabular-nums; }
+.num { text-align: right; white-space: nowrap; }
+.detail-table { max-height: 520px; }
+.detail-table th.sortable { cursor: pointer; user-select: none; }
+.detail-table th.sortable:hover { color: var(--text-main); }
+.detail-table th .sort-mark { font-size: 0.7rem; margin-left: 0.25rem; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: baseline; }
