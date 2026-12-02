@@ -246,3 +246,9 @@ def test_summary_family_and_subfamily_means(cache):
         ].mean()
     )
     assert summary["Remise Moyenne"].notna().all()
+
+
+def test_api_job_status(client):
+    assert client.get("/api/job/status").json == {"running": False}
+    client.post("/api/edit-grid", json={"type_grille": "individuelle", "clients_ids": [1000010]})
+    assert client.get("/api/job/status").json == {"running": True}

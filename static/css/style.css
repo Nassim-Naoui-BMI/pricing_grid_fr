@@ -26,7 +26,16 @@ body { display: flex; height: 100vh; background-color: var(--bg-color); color: v
 
 .sidebar .title { display: flex; align-items: center; gap: 0.75rem; padding: 0 0.4rem; margin-bottom: 2rem; font-size: 1.1rem; white-space: nowrap; }
 .sidebar .title img { width: 44px; flex-shrink: 0; border-radius: 4px; }
-.sidebar-toggle { margin-top: auto; display: flex; align-items: center; gap: 0.75rem; width: 100%; background: none; border: 1px solid #1f2937; color: #9ca3af; padding: 0.7rem 0.9rem; border-radius: 8px; cursor: pointer; font-size: 0.85rem; white-space: nowrap; transition: background 0.2s, color 0.2s; }
+.sidebar-footer { margin-top: auto; display: flex; flex-direction: column; gap: 0.5rem; }
+.terminal-toggle { margin-bottom: 0; position: relative; }
+.terminal-icon-wrap { position: relative; display: inline-flex; }
+.running-dot { display: none; position: absolute; top: -3px; right: -4px; width: 9px; height: 9px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 2px #111827; animation: pulse 1.4s ease-in-out infinite; }
+.terminal-toggle.is-running .running-dot { display: block; }
+@keyframes pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .running-dot { animation: none; } }
+.terminal-badge { margin-left: auto; min-width: 1.4rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: var(--primary); color: white; font-size: 0.7rem; font-weight: 700; text-align: center; }
+body.sidebar-collapsed .terminal-badge { position: absolute; top: 2px; right: 4px; margin: 0; min-width: 1.1rem; padding: 0 0.25rem; }
+.sidebar-toggle { display: flex; align-items: center; gap: 0.75rem; width: 100%; background: none; border: 1px solid #1f2937; color: #9ca3af; padding: 0.7rem 0.9rem; border-radius: 8px; cursor: pointer; font-size: 0.85rem; white-space: nowrap; transition: background 0.2s, color 0.2s; }
 .sidebar-toggle:hover { background: #1f2937; color: white; }
 .nav-btn:focus-visible, .sidebar-toggle:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
 
@@ -103,13 +112,27 @@ tbody tr:hover { background-color: #f3f4f6; }
 
 /* --- Terminal Sidebar --- */
 .terminal-sidebar {
-    position: fixed; top: 0; right: -400px; /* Caché par défaut */
-    width: 400px; height: 100vh; background-color: #0f172a; color: #10b981;
+    position: fixed; top: 0; right: 0;
+    width: 440px; max-width: 100vw; height: 100vh; background-color: #0f172a; color: #10b981;
     font-family: 'Courier New', Courier, monospace; z-index: 1000;
-    transition: right 0.3s ease-in-out; display: flex; flex-direction: column;
-    box-shadow: -5px 0 15px rgba(0,0,0,0.5);
+    display: flex; flex-direction: column;
+    /* Caché hors écran, sans ombre qui déborde, et non focusable au clavier */
+    transform: translateX(100%); visibility: hidden;
+    transition: transform 0.3s ease-in-out, visibility 0s linear 0.3s;
 }
-.terminal-sidebar.open { right: 0; }
+.terminal-sidebar.open {
+    transform: translateX(0); visibility: visible; box-shadow: -5px 0 15px rgba(0,0,0,0.5);
+    transition: transform 0.3s ease-in-out, visibility 0s;
+}
+.terminal-title { display: flex; flex-direction: column; gap: 0.15rem; }
+.terminal-status { font-size: 0.75rem; font-weight: 500; color: #94a3b8; }
+.terminal-status.running { color: #10b981; }
+.terminal-actions { display: flex; align-items: center; gap: 0.5rem; }
+.terminal-btn { background: none; border: 1px solid #334155; color: #cbd5e1; border-radius: 6px; padding: 0.3rem 0.65rem; font-size: 0.8rem; cursor: pointer; }
+.terminal-btn:hover { background: #334155; color: white; }
+.terminal-empty { position: absolute; top: 5.5rem; left: 1rem; right: 1rem; color: #64748b; font-family: 'Segoe UI', sans-serif; font-size: 0.85rem; }
+.terminal-content .log-section { color: #e2e8f0; font-weight: 700; margin: 1rem 0 0.4rem; padding-top: 0.6rem; border-top: 1px solid #334155; }
+.terminal-content .log-section:first-child { margin-top: 0; padding-top: 0; border-top: none; }
 .terminal-header {
     background-color: #1e293b; padding: 1rem; display: flex;
     justify-content: space-between; align-items: center; border-bottom: 1px solid #334155;
@@ -231,3 +254,4 @@ tr.group-excluded td.col-check { text-decoration: none; }
 .combo-list li[aria-selected="true"] { font-weight: 600; }
 .combo-list li.combo-all { color: var(--text-muted); border-bottom: 1px solid var(--border); border-radius: 5px 5px 0 0; }
 .combo-list li.combo-note { color: var(--text-muted); font-style: italic; cursor: default; font-size: 0.8rem; }
+.terminal-toggle[aria-expanded="true"] { background: #1f2937; color: white; }

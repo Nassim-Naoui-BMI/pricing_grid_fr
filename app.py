@@ -189,6 +189,12 @@ def _parse_consolidated(clients_ids):
     return groups
 
 
+@app.route("/api/job/status", methods=["GET"])
+def job_status():
+    """Un job d'édition est-il en cours ? (reconnexion du terminal)"""
+    return jsonify({"running": job_lock.locked()})
+
+
 @app.route("/api/edit-grid", methods=["POST"])
 @require_data
 def edit_grid():
