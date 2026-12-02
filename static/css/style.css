@@ -144,7 +144,9 @@ tr.group-excluded td.col-check { text-decoration: none; }
 .pricing-filters .pricing-filter-row { display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap; }
 .pricing-filters .pricing-filter-row .input-group { min-width: 140px; margin-bottom: 0.75rem; }
 .pricing-filters .pricing-filter-row .input-group.wide { flex: 2; min-width: 220px; }
-.filter-row-label { width: 70px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); padding-bottom: 1.6rem; }
+.filter-row-label { width: 120px; flex-shrink: 0; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; line-height: 1.3; color: var(--text-muted); align-self: center; }
+.pricing-filters .pricing-filter-row .input-group { max-width: 260px; }
+.pricing-filters .pricing-filter-row .input-group.wide { max-width: 420px; }
 .pricing-toolbar { display: flex; gap: 1.5rem; align-items: flex-end; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 1rem; }
 .pricing-toolbar .input-group { flex: 0 0 auto; min-width: 180px; margin-bottom: 0; }
 .pricing-toolbar .label { font-size: 0.875rem; font-weight: 600; margin-bottom: 0.5rem; }
@@ -172,7 +174,7 @@ tr.group-excluded td.col-check { text-decoration: none; }
 .kpi.hero { grid-column: span 2; min-width: 260px; }
 .kpi.hero .kpi-value { font-size: 3rem; line-height: 1.1; }
 
-.dash-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+.dash-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem; }
 @media (max-width: 1300px) { .dash-grid { grid-template-columns: 1fr; } }
 .chart-card { margin-bottom: 0; min-width: 0; }
 .chart-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; margin-bottom: 0.75rem; }
